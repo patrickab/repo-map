@@ -31,10 +31,8 @@ export async function staleOfRepository(repositoryDir: string, options: Stalenes
   return { moduleMap, mapFacts };
 }
 
-/** The plugin of the repository `repositoryDir` belongs to; one staleness snapshot per plugin object. */
+/** The plugin of the repository `repositoryDir` belongs to; its `stale` lists module map entries and stale map facts. */
 export function repoMapPlugin(repositoryDir: string): Plugin {
-  let stalePaths: Promise<Set<string>> | undefined;
-
   async function render(logs: Record<string, { items: Item[] }>, store: { memoryStore: string; root: string }) {
     const repositoryStore = await repoStoreName(repositoryDir);
     if (store.memoryStore !== repositoryStore) {
@@ -46,13 +44,14 @@ export function repoMapPlugin(repositoryDir: string): Plugin {
     return { "module-map.md": moduleMap, ...mapSubjectFiles(mapFiles) };
   }
 
-  async function isStale(item: Item): Promise<boolean> {
-    stalePaths ??= staleEntries(repositoryDir).then((entries) => new Set(entries.map((entry) => entry.path)));
-    if (typeof item.path !== "string") return false;
-    return (await stalePaths).has(item.path);
+  async function stale(store: { memoryStore: string; root: string }) {
+    const mapFiles = await readMap(store.memoryStore, repositoryDir, { root: store.root });
+    const moduleMapEntries = (await staleEntries(repositoryDir)).map(({ path, reason }) => ({ id: path, reason }));
+    const factEntries = staleFacts(mapFiles).map(({ path, id, reason }) => ({ id: `${path}#${id}`, reason }));
+    return [...moduleMapEntries, ...factEntries];
   }
 
-  return { name: "repo-map", logs: { descriptions: descriptionLog }, render, isStale };
+  return { name: "repo-map", logs: { descriptions: descriptionLog }, render, stale };
 }
 
 export default repoMapPlugin(process.cwd());

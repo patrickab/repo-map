@@ -115,7 +115,7 @@ describe("memory-store render with the repo-map plugin", () => {
 });
 
 describe("staleness", () => {
-  test("the CLI lists exactly the gone and heavily changed descriptions", async () => {
+  test("the CLI lists the gone, changed and missing module map entries and the stale map fact", async () => {
     useTemporaryStoreRoot();
     const repository = createRepository();
     for (const path of ["deleted.ts", "changed.ts", "untouched.ts"]) writeRepositoryFile(repository, path, "export {};\n");
@@ -131,8 +131,18 @@ describe("staleness", () => {
     const output = runCli(repository, "stale", await repoStoreName(repository));
 
     const staleLines = output.split("\n").filter((line) => line.trim() !== "");
-    const stalePaths = staleLines.map((line) => JSON.parse(line).item.path).sort();
-    expect(stalePaths).toEqual(["changed.ts", "deleted.ts"]);
+    const staleIds = staleLines.map((line) => JSON.parse(line).id).sort();
+    expect(staleIds).toEqual(["changed.ts", "deleted.ts", "new.ts"]);
+  });
+
+  test("the CLI lists a path without description and the stale fact", async () => {
+    const { repository, storeRoot, staleFactId } = await createMapWorld();
+
+    const output = Bun.spawnSync([process.execPath, MEMORY_STORE_CLI, "--root", storeRoot, "stale", await repoStoreName(repository), "--plugin", PLUGIN_PATH], { cwd: repository }).stdout.toString();
+
+    const staleIds = output.split("\n").filter((line) => line.trim() !== "").map((line) => JSON.parse(line).id);
+    expect(staleIds).toContain("lib/extra.ts");
+    expect(staleIds).toContain(`${STALE_FACT_PATH}#${staleFactId}`);
   });
 
   test("staleOfRepository answers missing paths and the stale map fact", async () => {
