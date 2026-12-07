@@ -1,0 +1,35 @@
+- .gitignore — ?
+- README.md — ?
+- bun.lock — ?
+- factory.yaml — ?
+- package.json — ?
+- ts/ — ?
+  - git.test.ts — ?
+  - git.ts — ?
+  - index.test.ts — ?
+  - index.ts — ?
+  - map-facts/ — ?
+    - fact.test.ts — ?
+    - fact.ts — ?
+    - read.test.ts — ?
+    - read.ts — ?
+    - render.test.ts — ?
+    - render.ts — ?
+    - test-kit.ts — ?
+    - write.test.ts — ?
+    - write.ts — ?
+  - module-map/ — ?
+    - descriptions.test.ts — ?
+    - descriptions.ts — ?
+    - index.ts — ?
+    - module-map.test.ts — ?
+    - render.test.ts — ?
+    - render.ts — ?
+    - staleness.test.ts — ?
+    - staleness.ts — ?
+    - test-support.ts — ?
+    - tree.test.ts — ?
+    - tree.ts — ?
+  - plugin.test.ts — ?
+  - plugin.ts — ?
+- tsconfig.json — ?
