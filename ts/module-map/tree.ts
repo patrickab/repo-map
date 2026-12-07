@@ -1,5 +1,5 @@
 /**
- * The tree of the module map: every tracked file and its folders, minus what .repomapignore excludes.
+ * The tree of the module map: every tracked file and its folders, minus .docs/ and what .repomapignore excludes.
  *
  * - Consumes the git helpers of ts/git.ts; provides ModuleTree and readTree
  * - A folder path ends in '/'; all paths are root-relative and sorted
@@ -9,6 +9,8 @@ import { join } from "node:path";
 import { ignoredTrackedFiles, repositoryRoot, trackedFiles } from "../git.ts";
 
 const IGNORE_FILE_NAME = ".repomapignore";
+// The factory renders the map into .docs/ and commits it: listing it would make every render stale.
+const DOCS_FOLDER = ".docs/";
 
 export interface ModuleTree {
   paths: string[];
@@ -37,7 +39,7 @@ async function readIgnoredFiles(root: string): Promise<Set<string>> {
 export async function readTree(repositoryDir: string): Promise<ModuleTree> {
   const root = await repositoryRoot(repositoryDir);
   const tracked = await trackedFiles(root);
-  const ignored = await readIgnoredFiles(root);
+  const ignored = new Set([...tracked.filter((file) => file.startsWith(DOCS_FOLDER)), ...(await readIgnoredFiles(root))]);
 
   const keptFiles = tracked.filter((file) => !ignored.has(file));
   const keptFolders = foldersAbove(keptFiles);

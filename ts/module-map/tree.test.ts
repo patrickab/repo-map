@@ -34,4 +34,15 @@ describe("readTree", () => {
     expect(tree.excluded).toEqual(leftOut);
     expect(tree.paths.filter((path) => tree.excluded.includes(path))).toEqual([]);
   });
+
+  test("always leaves out the tracked .docs/ folder", async () => {
+    const root = createRepository();
+    for (const path of ["README.md", ".docs/x.md", ".docs/module-map.md"]) writeRepositoryFile(root, path, "x\n");
+    commitAll(root, "files");
+
+    const tree = await readTree(root);
+
+    expect(tree.paths).toEqual(["README.md"]);
+    expect(tree.excluded).toEqual([".docs/", ".docs/module-map.md", ".docs/x.md"]);
+  });
 });

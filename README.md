@@ -18,6 +18,7 @@ A memory-store plugin: the module map (tree of tracked paths with one line each)
 ## Module map
 
 - Tree: every tracked file (the git index) and every folder above one
+  - `.docs/` is always excluded (the factory renders the map there, so listing it would make each render stale)
   - `.repomapignore` in the repository root, gitignore syntax, excludes files; a folder with no file left is excluded too
 - Path form: relative to the root, `/` separated; a folder ends in `/` (`ts/`, `ts/module-map/`), a file does not (`ts/git.ts`)
 
