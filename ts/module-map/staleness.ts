@@ -7,7 +7,7 @@
  */
 import { changedFilesSince, changedLineCount, isCommitKnown, repositoryRoot, trackedFilesAt } from "../git.ts";
 import { type Description, readDescriptions } from "./descriptions.ts";
-import { type ModuleTree, readTree } from "./tree.ts";
+import { readTree } from "./tree.ts";
 
 export type StaleReason = "missing" | "gone" | "changed";
 
@@ -25,7 +25,7 @@ export interface StalenessOptions {
 const isFolder = (path: string): boolean => path.endsWith("/");
 
 /** Direct children of `folder` among `files`: files directly in it and its top subfolders (with '/'). */
-export function directChildren(folder: string, files: readonly string[]): Set<string> {
+function directChildren(folder: string, files: readonly string[]): Set<string> {
   const children = new Set<string>();
   for (const file of files) {
     if (!file.startsWith(folder)) continue;
@@ -69,7 +69,6 @@ class CommitFacts {
 
 interface StalenessContext {
   root: string;
-  tree: ModuleTree;
   pathsNow: Set<string>;
   excludedNow: Set<string>;
   filesNow: string[];
@@ -113,7 +112,6 @@ export async function staleEntries(repositoryDir: string, options: StalenessOpti
   const factsByCommit = new Map<string, CommitFacts>();
   const context: StalenessContext = {
     root,
-    tree,
     pathsNow: new Set(tree.paths),
     excludedNow: new Set(tree.excluded),
     filesNow: tree.paths.filter((path) => !isFolder(path)),

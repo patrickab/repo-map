@@ -95,7 +95,10 @@ function lineViolation(text: string): string | undefined {
 async function checkLines(repositoryDir: string, lines: readonly DescriptionLine[]): Promise<void> {
   const treePaths = new Set((await readTree(repositoryDir)).paths);
   const violations: string[] = [];
+  const seenPaths = new Set<string>();
   for (const { path, line: text } of lines) {
+    if (seenPaths.has(path)) violations.push(`${path}: is given twice`);
+    seenPaths.add(path);
     if (!treePaths.has(path)) violations.push(`${path}: is no module path of the tree`);
     const problem = lineViolation(text);
     if (problem) violations.push(`${path}: line ${problem}`);
