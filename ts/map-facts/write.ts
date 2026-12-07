@@ -88,6 +88,9 @@ export async function mapMove(
 ): Promise<{ from: string; into: string; moved: number }> {
   const source = mapPath(from);
   const target = mapPath(into);
+  if (source === target) {
+    throw new Error(`Cannot move ${source} into itself`);
+  }
   const { root } = options;
   const sourceMemory = await memoryToChange(store, source, root);
   const targetMemory = await memoryOrEmpty(store, target, root);

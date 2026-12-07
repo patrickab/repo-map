@@ -73,5 +73,5 @@ test("readMap file selection", async () => {
   const selected = await readMap(TEST_STORE, repository, { root, paths: ["b/two", "map/a/none", "map/a/one"] });
   expect(selected.map((file) => file.path)).toEqual(["map/b/two", "map/a/one"]);
 
-  expect(readMap(TEST_STORE, repository, { root, paths: ["map/a"] })).rejects.toThrow();
+  await expect(readMap(TEST_STORE, repository, { root, paths: ["map/a"] })).rejects.toThrow();
 });
