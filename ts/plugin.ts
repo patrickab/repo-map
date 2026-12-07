@@ -48,7 +48,8 @@ export function repoMapPlugin(repositoryDir: string): Plugin {
 
   async function isStale(item: Item): Promise<boolean> {
     stalePaths ??= staleEntries(repositoryDir).then((entries) => new Set(entries.map((entry) => entry.path)));
-    return (await stalePaths).has(String(item.path));
+    if (typeof item.path !== "string") return false;
+    return (await stalePaths).has(item.path);
   }
 
   return { name: "repo-map", logs: { descriptions: descriptionLog }, render, isStale };
