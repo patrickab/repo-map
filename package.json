@@ -2,6 +2,10 @@
   "name": "repo-map",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": "./ts/index.ts",
+    "./plugin": "./ts/plugin.ts"
+  },
   "scripts": {
     "test": "bun test",
     "types": "tsc --noEmit"
