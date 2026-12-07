@@ -6,6 +6,7 @@ import {
   changedFilesSince,
   changedLineCount,
   headCommit,
+  ignoredTrackedFiles,
   isCommitKnown,
   primaryCheckoutDir,
   repoStoreName,
@@ -62,6 +63,23 @@ describe("trackedFiles, trackedFilesAt, repositoryRoot", () => {
     expect(new Set(await trackedFiles(root))).toEqual(new Set(["a.txt", "sub dir/b ü.txt", "c.txt"]));
     expect(new Set(await trackedFilesAt(root, firstCommit))).toEqual(new Set(["a.txt", "sub dir/b ü.txt"]));
     expect(realpathSync(await repositoryRoot(join(root, "sub dir")))).toBe(realpathSync(root));
+  });
+});
+
+describe("ignoredTrackedFiles", () => {
+  test("answers tracked files the ignore file matches and rejects a missing file", async () => {
+    const root = createRepository();
+    mkdirSync(join(root, "docs/sub"), { recursive: true });
+    mkdirSync(join(root, "src"));
+    for (const path of ["docs/a.md", "docs/sub/b.md", "a.lock", "keep.lock", "src/x.ts"]) writeFile(root, path, "x\n");
+    commitAll(root, "files");
+    const ignoreFile = join(root, "..", "ignore");
+    writeFileSync(ignoreFile, "docs/\n*.lock\n!keep.lock\n");
+
+    const ignored = await ignoredTrackedFiles(root, ignoreFile);
+
+    expect(new Set(ignored)).toEqual(new Set(["docs/a.md", "docs/sub/b.md", "a.lock"]));
+    await expect(ignoredTrackedFiles(root, join(root, "..", "missing"))).rejects.toThrow();
   });
 });
 

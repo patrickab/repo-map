@@ -38,6 +38,11 @@ export async function trackedFiles(repositoryDir: string): Promise<string[]> {
   return splitNul(await runGit(repositoryDir, ["ls-files", "-z"]));
 }
 
+/** Tracked paths of the index matching the gitignore patterns of `ignoreFile` (absolute; must exist). */
+export async function ignoredTrackedFiles(repositoryDir: string, ignoreFile: string): Promise<string[]> {
+  return splitNul(await runGit(repositoryDir, ["ls-files", "-z", "-c", "-i", `--exclude-from=${ignoreFile}`]));
+}
+
 /** File paths of the tree of `commit`, relative to the repository root. */
 export async function trackedFilesAt(repositoryDir: string, commit: string): Promise<string[]> {
   return splitNul(await runGit(repositoryDir, ["ls-tree", "-r", "--name-only", "-z", commit]));

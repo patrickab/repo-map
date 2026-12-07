@@ -1,0 +1,37 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { join } from "node:path";
+import { cleanUpTestWorld, commitAll, createRepository, git, writeRepositoryFile } from "./test-support.ts";
+import { readTree } from "./tree.ts";
+
+afterEach(cleanUpTestWorld);
+
+describe("readTree", () => {
+  test("lists index files and their folders root-relative, folders before their content", async () => {
+    const root = createRepository();
+    for (const path of ["README.md", "ts/git.ts", "ts/module-map/tree.ts"]) writeRepositoryFile(root, path, "x\n");
+    commitAll(root, "files");
+    writeRepositoryFile(root, "ts/staged.ts", "x\n");
+    git(root, "add", "ts/staged.ts");
+    writeRepositoryFile(root, "notes.txt", "x\n");
+
+    const tree = await readTree(join(root, "ts/module-map"));
+
+    expect(tree.paths).toEqual(["README.md", "ts/", "ts/git.ts", "ts/module-map/", "ts/module-map/tree.ts", "ts/staged.ts"]);
+    expect(tree.excluded).toEqual([]);
+  });
+
+  test("leaves out what .repomapignore matches and the folders it empties", async () => {
+    const root = createRepository();
+    const files = ["docs/a.md", "docs/sub/b.md", "a.lock", "keep.lock", "src/x.ts", "src/gen/out.lock"];
+    for (const path of files) writeRepositoryFile(root, path, "x\n");
+    writeRepositoryFile(root, ".repomapignore", "docs/\n*.lock\n!keep.lock\n");
+    commitAll(root, "files");
+
+    const tree = await readTree(root);
+
+    const leftOut = ["a.lock", "docs/", "docs/a.md", "docs/sub/", "docs/sub/b.md", "src/gen/", "src/gen/out.lock"];
+    expect(tree.paths).toEqual(expect.arrayContaining([".repomapignore", "keep.lock", "src/", "src/x.ts"]));
+    expect(tree.excluded).toEqual(leftOut);
+    expect(tree.paths.filter((path) => tree.excluded.includes(path))).toEqual([]);
+  });
+});
