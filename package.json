@@ -1,0 +1,16 @@
+{
+  "name": "repo-map",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test",
+    "types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "memory-store": "link:memory-store"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5.8.0"
+  }
+}

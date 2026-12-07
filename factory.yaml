@@ -1,0 +1,12 @@
+# repo-map: memory-store plugin for the module map and map facts of a repository. TypeScript (Bun) under ts/; memory-store is a bun link dependency (run `bun link` in ~/git/memory-store).
+hooks:
+  after_create:
+    - [bun, install, --frozen-lockfile]
+  after_merge:
+    - [bun, install, --frozen-lockfile]
+gates:
+  - [bun, run, types]
+task_gates: []
+merge_gates:
+  - [bun, run, types]
+  - [bash, -c, "bun test 2>&1 | tail -40; exit ${PIPESTATUS[0]}"]
