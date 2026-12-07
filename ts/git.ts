@@ -69,7 +69,7 @@ export async function changedFilesSince(
   return new Set(splitNul(output));
 }
 
-/** Added plus deleted lines of `file` between `commit` and HEAD; 0 for a binary or unchanged file. */
+/** Added plus deleted lines of `file` between `commit` and HEAD; 0 for a binary or unchanged file. `repositoryDir` must be the repository root: `file` is resolved against it. */
 export async function changedLineCount(repositoryDir: string, file: string, commit: string): Promise<number> {
   const output = await runGit(repositoryDir, [
     "--literal-pathspecs",
