@@ -1,12 +1,13 @@
 /**
  * The tree of the module map: every tracked file and its folders, minus test files and what .repomapignore excludes.
  *
- * - Consumes the git helpers of ts/git.ts; provides ModuleTree and readTree
+ * - Consumes the git helpers of ts/git.ts; provides ModuleTree, readTree (index and disk) and readTreeAt (a commit)
+ * - Both reads apply one rule; they differ only in where the files and the ignored files come from
  * - A folder path ends in '/'; all paths are root-relative and sorted
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { ignoredTrackedFiles, repositoryRoot, trackedFiles } from "../git.ts";
+import { ignoredFilesAt, ignoredTrackedFiles, repositoryRoot, trackedFiles, trackedFilesAt } from "../git.ts";
 
 const IGNORE_FILE_NAME = ".repomapignore";
 const TEST_FILE_NAMES = [/\.test\./, /\.spec\./, /_test\./, /^test_.*\.py$/];
@@ -44,18 +45,32 @@ function isTestFile(file: string): boolean {
   return hasTestName || isInTestFolder;
 }
 
-/** Read the whole repository's module tree from the index. */
-export async function readTree(repositoryDir: string): Promise<ModuleTree> {
-  const root = await repositoryRoot(repositoryDir);
-  const tracked = await trackedFiles(root);
-  const ignored = new Set([...tracked.filter(isTestFile), ...(await readIgnoredFiles(root))]);
+/** The module tree of `files`: test files and `ignoredFiles` out, folders they empty listed as excluded. */
+function moduleTreeOf(files: string[], ignoredFiles: Iterable<string>): ModuleTree {
+  const ignored = new Set([...files.filter(isTestFile), ...ignoredFiles]);
 
-  const keptFiles = tracked.filter((file) => !ignored.has(file));
+  const keptFiles = files.filter((file) => !ignored.has(file));
   const keptFolders = foldersAbove(keptFiles);
   const paths = [...keptFiles, ...keptFolders].sort();
 
-  const ignoredFiles = [...ignored];
-  const emptiedFolders = [...foldersAbove(ignoredFiles)].filter((folder) => !keptFolders.has(folder));
-  const excluded = [...ignoredFiles, ...emptiedFolders].sort();
+  const ignoredList = [...ignored];
+  const emptiedFolders = [...foldersAbove(ignoredList)].filter((folder) => !keptFolders.has(folder));
+  const excluded = [...ignoredList, ...emptiedFolders].sort();
   return { paths, excluded };
+}
+
+/** Read the whole repository's module tree from the index. */
+export async function readTree(repositoryDir: string): Promise<ModuleTree> {
+  const root = await repositoryRoot(repositoryDir);
+  const [files, ignoredFiles] = await Promise.all([trackedFiles(root), readIgnoredFiles(root)]);
+  return moduleTreeOf(files, ignoredFiles);
+}
+
+/** The module tree of `commit`: the rule of readTree on the tree and the .repomapignore of that commit. */
+export async function readTreeAt(repositoryDir: string, commit: string): Promise<ModuleTree> {
+  const [files, ignoredFiles] = await Promise.all([
+    trackedFilesAt(repositoryDir, commit),
+    ignoredFilesAt(repositoryDir, commit, IGNORE_FILE_NAME),
+  ]);
+  return moduleTreeOf(files, ignoredFiles);
 }

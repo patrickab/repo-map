@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { cleanUpTestWorld, commitAll, createRepository, git, writeRepositoryFile } from "./test-support.ts";
-import { readTree } from "./tree.ts";
+import { readTree, readTreeAt } from "./tree.ts";
 
 afterEach(cleanUpTestWorld);
 
@@ -57,5 +58,25 @@ describe("readTree", () => {
       "tests/",
       "tests/b.ts",
     ]);
+  });
+});
+
+describe("readTreeAt", () => {
+  test("applies readTree's rule to the commit, not to the index or the disk", async () => {
+    const root = createRepository();
+    for (const path of ["src/a.ts", "src/a.test.ts", "src/deleted.ts", "gen/x.lock", "docs/a.md"]) {
+      writeRepositoryFile(root, path, "x\n");
+    }
+    writeRepositoryFile(root, ".repomapignore", "gen/\n");
+    const commit = commitAll(root, "files");
+    writeRepositoryFile(root, "src/staged.ts", "x\n");
+    git(root, "add", "src/staged.ts");
+    unlinkSync(join(root, "src/deleted.ts"));
+    writeRepositoryFile(root, ".repomapignore", "docs/\n");
+
+    const tree = await readTreeAt(join(root, "src"), commit);
+
+    expect(tree.paths).toEqual([".repomapignore", "docs/", "docs/a.md", "src/", "src/a.ts", "src/deleted.ts"]);
+    expect(tree.excluded).toEqual(["gen/", "gen/x.lock", "src/a.test.ts"]);
   });
 });

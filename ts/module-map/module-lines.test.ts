@@ -1,5 +1,8 @@
-import { expect, test } from "bun:test";
-import { headerLine } from "./module-lines.ts";
+import { afterEach, expect, test } from "bun:test";
+import { headerComment, headerLine, readHeadersAt } from "./module-lines.ts";
+import { cleanUpTestWorld, commitAll, createRepository, writeRepositoryFile } from "./test-support.ts";
+
+afterEach(cleanUpTestWorld);
 
 const LONG_LINE = "x".repeat(130);
 
@@ -26,4 +29,35 @@ const cases: [string, string, string, string | undefined][] = [
 
 test.each(cases)("headerLine: %s", (_name, filePath, content, expected) => {
   expect(headerLine(filePath, content)).toBe(expected);
+});
+
+const commentCases: [string, string, string, string][] = [
+  ["a JSDoc block", "a.ts", "/**\n * Title.\n *\n * - a\n *   - b\n */\ncode", "Title.\n\n- a\n  - b"],
+  ["a one-line block", "a.ts", "/** ★ Entry point. */\ncode", "★ Entry point."],
+  ["a run of line comments", "a.go", "//\n// Package a.\n//   - nested\n//\npackage a", "Package a.\n  - nested"],
+  ["hash comments after a shebang", "run.sh", "#!/bin/bash\n\n# Runs.\n#   - x\nset -e", "Runs.\n  - x"],
+  ["a Python docstring", "a.py", '"""\nLoad the data.\n\n- a\n  - b\n"""\nimport os', "Load the data.\n\n- a\n  - b"],
+  ["a markup comment", "README.md", "<!--\n\n  The docs.\n    More.\n\n-->\n# Title", "The docs.\n  More."],
+];
+
+test.each(commentCases)("headerComment: %s", (_name, filePath, content, expected) => {
+  expect(headerComment(filePath, content)).toBe(expected);
+});
+
+test.each(cases)("headerComment is undefined exactly where headerLine is: %s", (_name, filePath, content, line) => {
+  expect(headerComment(filePath, content) === undefined).toBe(line === undefined);
+});
+
+test("readHeadersAt reads the content of the commit, not of the disk", async () => {
+  const root = createRepository();
+  writeRepositoryFile(root, "src/a.ts", "/**\n * Old header.\n *   - nested\n */\n");
+  writeRepositoryFile(root, "src/plain.ts", "code\n");
+  writeRepositoryFile(root, "data.json", "// no syntax\n");
+  const commit = commitAll(root, "files");
+  writeRepositoryFile(root, "src/a.ts", "// New header.\n");
+  writeRepositoryFile(root, "src/new.ts", "// Only on disk.\n");
+
+  const headers = await readHeadersAt(root, commit, ["src/", "src/a.ts", "src/plain.ts", "src/new.ts", "data.json"]);
+
+  expect(headers).toEqual(new Map([["src/a.ts", "Old header.\n  - nested"]]));
 });

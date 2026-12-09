@@ -1,18 +1,22 @@
 /**
  * The line of each file of the module map: the first line of its header comment.
  *
- * - headerLine is pure; readModuleLines reads the files on disk
+ * - headerComment (the whole comment) and headerLine (its first line) are pure
+ * - readModuleLines reads the lines from disk; readHeadersAt reads the whole comments from a commit
+ * - Disk and commit read the same first HEADER_READ_BYTES bytes, so the same content gives the same header
  * - A file without a known comment syntax, or without a comment at its top, has no line; a folder never has one
  */
 import { join } from "node:path";
-import { repositoryRoot } from "../git.ts";
+import { fileContentsAt, repositoryRoot } from "../git.ts";
 
 // A header comment cut off by this limit has no closing mark and counts as none.
 const HEADER_READ_BYTES = 16_384;
 const MAX_LINE_CHARS = 120;
 const ELLIPSIS = "…";
 const MISSING_FILE_CODES = new Set(["ENOENT", "EISDIR", "ENOTDIR"]);
-const LEADING_STAR = /^\*(?!\/)\s*/;
+// A JSDoc line's leading star; the whitespace after it is indentation and stays.
+const LEADING_STAR = /^\s*\*(?!\/)/;
+const LEADING_WHITESPACE = /^\s*/;
 
 interface BlockMarks {
   open: string;
@@ -91,15 +95,44 @@ function shortened(line: string): string {
   return `${line.slice(0, MAX_LINE_CHARS - ELLIPSIS.length).trimEnd()}${ELLIPSIS}`;
 }
 
-/** The first non-empty line of the comment at the top of the file `filePath` with `content`. */
-export function headerLine(filePath: string, content: string): string | undefined {
+/** `lines` without their common indentation and without outer blank lines. */
+function dedented(lines: readonly string[]): string[] {
+  const textLines = lines.filter((line) => line.trim() !== "");
+  const indentations = textLines.map((line) => LEADING_WHITESPACE.exec(line)?.[0].length ?? 0);
+  const commonIndentation = Math.min(...indentations);
+  const firstTextIndex = lines.findIndex((line) => line.trim() !== "");
+  const lastTextIndex = lines.findLastIndex((line) => line.trim() !== "");
+  return lines.slice(firstTextIndex, lastTextIndex + 1).map((line) => line.slice(commonIndentation));
+}
+
+/** The whole text of the comment at the top of the file: its lines without comment markers, outer blank lines dropped. */
+export function headerComment(filePath: string, content: string): string | undefined {
   const syntax = commentSyntaxOf(filePath);
   if (syntax === undefined) return undefined;
   const top = withoutPreamble(content);
   const commentLines = blockCommentLines(top, syntax.blocks) ?? lineCommentLines(top, syntax.lineMarker) ?? [];
-  const textLines = commentLines.map((line) => line.trim().replace(LEADING_STAR, "").trim());
-  const firstLine = textLines.find((line) => line !== "");
+  const textLines = commentLines.map((line) => line.replace(LEADING_STAR, "").trimEnd());
+  const isEmpty = textLines.every((line) => line === "");
+  return isEmpty ? undefined : dedented(textLines).join("\n");
+}
+
+/** The first non-empty line of the comment at the top of the file `filePath` with `content`. */
+export function headerLine(filePath: string, content: string): string | undefined {
+  const comment = headerComment(filePath, content);
+  const firstLine = comment?.split("\n")[0]?.trim();
   return firstLine === undefined ? undefined : shortened(firstLine);
+}
+
+/** The first HEADER_READ_BYTES bytes of `content`, as reading them from disk gives them. */
+function headOf(content: string): string {
+  const bytes = new TextEncoder().encode(content);
+  if (bytes.length <= HEADER_READ_BYTES) return content;
+  return new TextDecoder().decode(bytes.subarray(0, HEADER_READ_BYTES));
+}
+
+/** Whether `path` is a file whose comment syntax is known. */
+function canHaveHeader(path: string): boolean {
+  return !path.endsWith("/") && commentSyntaxOf(path) !== undefined;
 }
 
 /** The first bytes of `file` as text; undefined when it is missing on disk. */
@@ -116,7 +149,7 @@ async function readFileHead(file: string): Promise<string | undefined> {
 /** The line of every root-relative file among `paths` that has one, read from disk. */
 export async function readModuleLines(repositoryDir: string, paths: readonly string[]): Promise<Map<string, string>> {
   const root = await repositoryRoot(repositoryDir);
-  const files = paths.filter((path) => !path.endsWith("/") && commentSyntaxOf(path) !== undefined);
+  const files = paths.filter(canHaveHeader);
   const lines = new Map<string, string>();
   // One file after the other: a large tree must not open every file at once.
   for (const file of files) {
@@ -125,4 +158,19 @@ export async function readModuleLines(repositoryDir: string, paths: readonly str
     if (line !== undefined) lines.set(file, line);
   }
   return lines;
+}
+
+/** The header comment of every file among `files` that has one, from the content of `commit`. */
+export async function readHeadersAt(
+  repositoryDir: string,
+  commit: string,
+  files: readonly string[],
+): Promise<Map<string, string>> {
+  const contents = await fileContentsAt(repositoryDir, commit, files.filter(canHaveHeader));
+  const headers = new Map<string, string>();
+  for (const [file, content] of contents) {
+    const header = headerComment(file, headOf(content));
+    if (header !== undefined) headers.set(file, header);
+  }
+  return headers;
 }

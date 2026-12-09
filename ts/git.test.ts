@@ -4,7 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   changedFilesSince,
+  fileContentsAt,
   headCommit,
+  ignoredFilesAt,
   ignoredTrackedFiles,
   isCommitKnown,
   primaryCheckoutDir,
@@ -131,5 +133,53 @@ describe("primaryCheckoutDir, repoStoreName", () => {
       expect(realpathSync(await primaryCheckoutDir(directory))).toBe(realpathSync(root));
       expect(await repoStoreName(directory)).toBe("primary-repo");
     }
+  });
+});
+
+describe("ignoredFilesAt, fileContentsAt", () => {
+  test("answer from the commit's tree, whatever the index and the working tree hold, and write neither", async () => {
+    const root = createRepository();
+    mkdirSync(join(root, "docs/sub"), { recursive: true });
+    mkdirSync(join(root, "sub"));
+    const files = ["docs/a.md", "docs/sub/b.md", "a.lock", "keep.lock", "changed.txt", "deleted.txt"];
+    for (const path of files) writeFile(root, path, "x\n");
+    writeFile(root, "sub/ü.txt", "größe ✓ 日本\n");
+    const commitWithoutIgnoreFile = commitAll(root, "files");
+    writeFile(root, ".repomapignore", "docs/\n*.lock\n!keep.lock\n");
+    const commit = commitAll(root, "ignore file");
+    writeFile(root, "changed.txt", "changed on disk\n");
+    writeFile(root, "staged.lock", "x\n");
+    git(root, "add", "staged.lock");
+    unlinkSync(join(root, "deleted.txt"));
+    writeFile(root, ".repomapignore", "*.txt\n");
+    const indexBefore = git(root, "ls-files", "--stage");
+    const statusBefore = git(root, "status", "--porcelain");
+    const subdirectory = join(root, "sub");
+
+    const ignored = await ignoredFilesAt(subdirectory, commit, ".repomapignore");
+    const ignoredWithoutIgnoreFile = await ignoredFilesAt(root, commitWithoutIgnoreFile, ".repomapignore");
+    const requested = ["sub/ü.txt", "changed.txt", "deleted.txt", "staged.lock", "missing.txt", "sub"];
+    const contents = await fileContentsAt(subdirectory, commit, requested);
+
+    expect(new Set(ignored)).toEqual(new Set(["docs/a.md", "docs/sub/b.md", "a.lock"]));
+    expect(ignoredWithoutIgnoreFile).toEqual([]);
+    expect(contents).toEqual(
+      new Map([
+        ["sub/ü.txt", "größe ✓ 日本\n"],
+        ["changed.txt", "x\n"],
+        ["deleted.txt", "x\n"],
+      ]),
+    );
+    expect(git(root, "ls-files", "--stage")).toBe(indexBefore);
+    expect(git(root, "status", "--porcelain")).toBe(statusBefore);
+  });
+
+  test("reject an unknown commit", async () => {
+    const root = createRepository();
+    writeFile(root, "a.txt", "a\n");
+    commitAll(root, "first");
+
+    await expect(fileContentsAt(root, UNKNOWN_SHA, ["a.txt"])).rejects.toThrow(Error);
+    await expect(ignoredFilesAt(root, UNKNOWN_SHA, ".repomapignore")).rejects.toThrow(Error);
   });
 });
