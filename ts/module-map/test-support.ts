@@ -1,4 +1,4 @@
-/** Shared test helpers of ts/module-map/: temporary repositories. */
+/** Shared test helpers of repo-map: temporary repositories and temporary directories (e.g. a memory-store root), removed by cleanUpTestWorld. */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -9,6 +9,11 @@ function createTemporaryDir(prefix: string): string {
   const directory = mkdtempSync(join(tmpdir(), prefix));
   temporaryDirs.push(directory);
   return directory;
+}
+
+/** A fresh empty temporary directory, e.g. the memory-store root of a test; answer its absolute path. */
+export function createTemporaryDirectory(): string {
+  return createTemporaryDir("repo-map-test-");
 }
 
 /** Run git in `root`, throw on a non-zero exit, answer trimmed stdout. */
