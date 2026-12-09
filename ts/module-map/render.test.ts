@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { renderModuleMap } from "./render.ts";
+import { renderModuleMap, selectDirectoryPaths } from "./render.ts";
 
 test("renders indent, folders, ★, names without line and skips unknown paths", () => {
   const paths = ["README.md", "ts/", "ts/git.ts", "ts/module-map/", "ts/module-map/tree.ts"];
@@ -22,4 +22,14 @@ test("renders indent, folders, ★, names without line and skips unknown paths",
 
 test("no paths render the empty string", () => {
   expect(renderModuleMap([], new Map([["a", "x"]]))).toBe("");
+});
+
+test("a directory listed with its ancestor appears once, in tree order", () => {
+  const paths = ["a.ts", "ts/", "ts/git.ts", "ts/module-map/", "ts/module-map/tree.ts"];
+  expect(selectDirectoryPaths(paths, ["ts/module-map", "ts"])).toEqual([
+    "ts/",
+    "ts/git.ts",
+    "ts/module-map/",
+    "ts/module-map/tree.ts",
+  ]);
 });
