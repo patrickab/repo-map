@@ -30,8 +30,15 @@ Derived at every read, nothing is stored.
 ```ts
 import { readModuleMap } from "repo-map";
 
-const text = await readModuleMap(dir);               // rendered markdown
+const text = await readModuleMap(dir);                                  // rendered markdown
+const narrow = await readModuleMap(dir, { directories: ["ts/pages"] });  // only that part
 ```
+
+- `directories` narrows the map to the listed directories, in the same format; without it the output is the whole map
+  - A listed directory shows its own files and child folders; a child folder shows its line only, not its content
+  - Each ancestor of a listed directory shows its folder line only
+  - `""` names the root: its files and top-level folders
+  - A listed directory that is not a folder of the tree throws `RepoMapError` `no_such_directory`
 
 Rendered text:
 
@@ -47,6 +54,18 @@ Rendered text:
 
 The contract `repo-map-pages` (memory-store `run/contract/repo-map-pages.md`) owns the shapes, errors and staleness rules.
 
+- Page of a directory at a commit (default HEAD), read from that commit's tree, never the working tree:
+  - Overview: the latest stored version with its version id, author (role, id), time and stale reasons; `null` when none was written
+  - Files: its own files, each with the whole comment at its top (lines without comment markers, relative indentation kept), `null` without one
+  - Children: its direct child directories, each with the first line of its overview, `null` without one
+- Directories with a page: the root (`""`) and every folder of the module tree at that commit (same rule as the module map, with the `.repomapignore` of that commit); a test folder, an excluded or emptied folder, a file or a path with `./` or a trailing `/` throws `no_such_directory`
+- Who describes what:
+  - A file: its header comment, in the repository only
+  - A directory: its overview, stored in memory-store only
+- Overview versions: items of one add-only memory-store log, `overviews.jsonl` in the repository's store; a write adds one item, nothing is edited or removed, older versions keep their author and time
+- An overview of a directory that no longer exists is never shown, neither as page nor as a child's line
+- A read creates nothing in the store
+
 ```ts
 import { repoStoreName, readPage, writeOverview, renderPage } from "repo-map";
 
@@ -58,8 +77,41 @@ const result = await writeOverview({ repositoryDir: dir, store, directory: "ts",
 if (!result.ok) console.log(result.current.text);    // stale_base: someone wrote a newer version first
 ```
 
-- An overview is stale when, since its latest version, a file of its directory was added, removed or had its header changed, a child directory came or went, or a child's overview text was replaced
-- A refused call throws `RepoMapError` with `code` (`no_such_directory`, `no_overview`, `invalid_text`, `invalid_author`)
+### Staleness
+
+- By content, not by commits: each version stores a baseline, a digest of every own file's header comment and of every child's latest overview text; a read compares it with the same digests at its commit
+  - Commits that change nothing of these do not mark it; amend, squash and rebase with the same content change nothing
+- Reasons, sorted by path, then kind:
+  - `file_added`: an own file that the baseline lacks
+  - `file_removed`: a file of the baseline that is gone
+  - `header_changed`: an own file whose header comment differs (the whole comment, not only its first line)
+  - `child_added`: a child directory that the baseline lacks
+  - `child_removed`: a child directory of the baseline that is gone
+  - `child_overview_replaced`: a child's overview text differs, also when the child got its first overview
+- Every successful write resets the baseline of its own directory; the parent is never written, its mark follows from the digests:
+  - A new or changed text marks the parent with `child_overview_replaced`
+  - A confirm, or a write of the unchanged text, does not mark the parent
+
+### Writing an overview
+
+- `base`: the version the writer read (`page.overview.version`, shown by `renderPage`); `null` when no overview existed
+- `text`: trimmed and stored as a new version; omitted, the current text is confirmed as a new version with the new author and time
+- `commit`: the tree the write is checked against, default HEAD
+- A refused write is a result, not a throw: `{ ok: false, reason: "stale_base", current }` when `base` is not the latest version, with the newer overview and its stale reasons; nothing is written
+  - Of two first writes (`base: null`) of one directory, one is stored and the other gets `stale_base`
+- Success answers `{ ok: true, overview }`: the new version with no stale reason
+- Text limit: 4,000 characters after trimming
+
+### Errors
+
+`RepoMapError` with `code`, checked before anything is written, in this order:
+
+- `invalid_author`: role or id empty after trimming, or more than one line
+- `invalid_text`: text empty after trimming or over 4,000 characters; the message names the limit
+- `no_such_directory`: the directory has no page at the commit (readPage, writeOverview, readModuleMap with `directories`)
+- `no_overview`: a confirm (no `text`) or a `base` naming a version while the directory has no overview
+
+Other failures (git, an unknown commit, memory-store I/O) propagate as plain `Error`.
 
 ## Command line
 

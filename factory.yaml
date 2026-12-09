@@ -1,4 +1,4 @@
-# repo-map: the module map and the map facts of a repository.
+# repo-map: the module map and the directory pages of a repository.
 #
 # TypeScript (Bun) under ts/; memory-store is a git+file dependency
 # pinned to a commit in bun.lock (`bun update memory-store` moves it).
