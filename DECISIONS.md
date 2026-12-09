@@ -1263,3 +1263,219 @@ The coders get the listing trap for log sidecars and the consumers' reliance on 
 Wave lean-2/specification-20
 
 From: plan-15
+
+## fold.json holds {seq, declaration, fold}; readWave reads it plus the log actions up to seq; an append first folds log actions past seq (crash), then appends and rewrites fold.json under the existing log lock (decision-174)
+
+readers take no lock yet never see an event without its fold, and a crash between log and fold write heals at the next append without a replay path
+
+Wave lean-2/specification-21
+
+From: plan-15
+
+## WaveFile keeps its events (read eagerly for the listed waves only) (decision-175)
+
+about 15 readers use events (rulings, untold messages, began/ended); listings are now bounded by scope, so reading the events of a few waves is cheap and no caller changes shape
+
+Wave lean-2/specification-21
+
+From: plan-15
+
+## The index is wavesDir()/index/<encoded repo>.json mapping wave id to endedAt (null while not final); open means not final, not waveClosed (decision-176)
+
+merging and blocked waves are still active; waveClosed would hide merging waves. endedAt lets 'recent' be answered from the index without reading every wave
+
+Wave lean-2/specification-21
+
+From: plan-15
+
+## Recent window 24 hours (RECENT_WAVES_MS); ended entries older than it are pruned at index writes (decision-177)
+
+about 10 waves end per day; a day keeps the default listing small. Cost: a notifier session closed longer than a day misses the finished-wave notices of that time
+
+Wave lean-2/specification-21
+
+From: plan-15
+
+## plan scope scans the plan store's run/waves homes and keeps only waves still linked from wavesDir() (decision-178)
+
+a plan's waves live under its store by waveHome, so the bounded set is found without any index; removed waves keep their home but lose the link
+
+Wave lean-2/specification-21
+
+From: plan-15
+
+## findWave/waves.get resolve ids from the link names in wavesDir() and readWave; afterLook keeps reading after-waves by id (decision-179)
+
+a wave addressed by id may be ended long ago; searching a scoped listing would miss it
+
+Wave lean-2/specification-21
+
+From: plan-15
+
+## Format change ships scripts/migrate-wave-state.ts; no legacy reader (decision-180)
+
+AGENTS.md Formats rule; the supervisor runs it once at deploy
+
+Wave lean-2/specification-21
+
+From: plan-15
+
+## Document contracts are read from their file in the store folder; memories through readMemory (decision-181)
+
+memory-store does not export readDocument and changing that library is outside this repository; the file is memory-store's own document format
+
+Wave lean-2/specification-21
+
+From: plan-15
+
+## Fact texts stay byte-identical to the old rendering (decision-182)
+
+task records hold sha256 stamps of each fact text; a changed rendering would report every contract as changed after deploy
+
+Wave lean-2/specification-21
+
+From: plan-15
+
+## contracts.ts reportContractChange keeps listWaves() (default recent) (decision-183)
+
+recent holds every open wave, the only ones it acts on; leaving the file to the contract-reads task keeps the two tasks parallel
+
+Wave lean-2/specification-21
+
+From: plan-15
+
+## The test 'a runner of a plan's wave leaves the plan's report' is replaced, not kept (decision-184)
+
+it pins the per-step write the goal removes
+
+Wave lean-2/specification-21
+
+From: plan-15
+
+## No coder of this wave was told the changes to supervisor-action-listing, the contracts.apply part of contract-store, or plan-state (decision-185)
+
+No task of this wave builds against them: contract-reads only reads contracts and changes the contractKind literals in core-contracts.ts; report-writes only decides when writePlanReport is called and reads waves with listWaves({ plan }); plan-state, the repair flag and create-on-apply are built by the waves of specification-22 and specification-23
+
+Wave lean-2/specification-21
+
+From: plan-15
+
+## Repair actions (ActionSpec.repair: true): waves.start, waves.add, tasks.update, plans.finish. tasks.approve, waves.update, contracts.apply, plans.get, plans.report stay listed (decision-186)
+
+Plans start on approval and land by themselves, so these four are repair or the factory's own calls. tasks.approve is still needed for waiting_approve tasks. waves.update is how a running wave's requirement changes
+
+Wave lean-2/specification-23
+
+From: plan-15
+
+## agentActions(role) stays the callable list; offeredActions(role) without repair actions builds the Pi tool schema and tool-sizes (decision-187)
+
+The CLI and the factory's own calls (plans.finish, plans.get) go through callFactoryTool as supervisor
+
+Wave lean-2/specification-23
+
+From: plan-15
+
+## A fast-lane task red on its base rests waiting_approve with BASE_RED, uncharged, like a wave task. It does not merge over a red base (decision-188)
+
+Safety rule: nothing reaches a branch without gates passing on its tree. Reuses the existing runMerge base-red path
+
+Wave lean-2/specification-23
+
+From: plan-15
+
+## contracts.apply creates through the same applyContract path as contract_write; the creates parameter goes away (decision-189)
+
+One create path for all callers
+
+Wave lean-2/specification-23
+
+From: plan-15
+
+## tool-sizes.md is regenerated once, by the docs task (decision-190)
+
+Several tasks change tool sizes; one regeneration avoids file overlap
+
+Wave lean-2/specification-23
+
+From: plan-15
+
+## map-tools stops importing mapMove but does not bump repo-map in bun.lock (decision-191)
+
+Wave lean-2/specification-24 has not landed its removal of mapMove (repo-map master still exports it). A task cannot wait for another wave. The factory drops the import, so either repo-map version works
+
+Wave lean-2/specification-23
+
+From: plan-15
+
+## The map cleanup (part b of the addition) was done by scouts in the orchestrating turn, not by a task (decision-192)
+
+It is map-only work through map tools and changes no repository file
+
+Wave lean-2/specification-23
+
+From: plan-15
+
+## Repair actions (ActionSpec.repair: true): waves.start, waves.add, tasks.update, plans.finish. tasks.approve, waves.update, contracts.apply, plans.get, plans.report stay listed (decision-193)
+
+Plans start on approval and land by themselves, so these four are repair or the factory's own calls. tasks.approve is still needed for waiting_approve tasks. waves.update is how a running wave's requirement changes
+
+Wave lean-2/specification-23
+
+From: plan-15
+
+## agentActions(role) stays the callable list; offeredActions(role) without repair actions builds the Pi tool schema and tool-sizes (decision-194)
+
+The CLI and the factory's own calls (plans.finish, plans.get) go through callFactoryTool as supervisor
+
+Wave lean-2/specification-23
+
+From: plan-15
+
+## A fast-lane task red on its base rests waiting_approve with BASE_RED, uncharged, like a wave task. It does not merge over a red base (decision-195)
+
+Safety rule: nothing reaches a branch without gates passing on its tree. Reuses the existing runMerge base-red path
+
+Wave lean-2/specification-23
+
+From: plan-15
+
+## contracts.apply creates a missing contract; the wave's task does it through the existing applyContract path (decision-196)
+
+One create path for all callers. The contract no longer prescribes the implementation, but the task's way meets the contract
+
+Wave lean-2/specification-23
+
+From: plan-15
+
+## The contract-store Reads change and the store.ts error clause are not passed to any coder of this wave (decision-197)
+
+No task of this wave changes src/contracts.ts or src/store.ts; specification-21 owns the reads
+
+Wave lean-2/specification-23
+
+From: plan-15
+
+## tool-sizes.md is regenerated once, by the docs task (decision-198)
+
+Several tasks change tool sizes; one regeneration avoids file overlap
+
+Wave lean-2/specification-23
+
+From: plan-15
+
+## map-tools stops importing mapMove but does not bump repo-map in bun.lock (decision-199)
+
+Wave lean-2/specification-24 has not landed its removal of mapMove; a task cannot wait for another wave, and dropping the import works with either repo-map version
+
+Wave lean-2/specification-23
+
+From: plan-15
+
+## The map cleanup was done by scouts in the orchestrating turn, not by a task (decision-200)
+
+It is map-only work through map tools and changes no repository file
+
+Wave lean-2/specification-23
+
+From: plan-15
