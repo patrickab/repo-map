@@ -1,10 +1,9 @@
-/** Shared test helpers of ts/module-map/: temporary repositories and store roots. */
+/** Shared test helpers of ts/module-map/: temporary repositories. */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 const temporaryDirs: string[] = [];
-const originalStoreRoot = process.env.MEMORY_STORE_ROOT;
 
 function createTemporaryDir(prefix: string): string {
   const directory = mkdtempSync(join(tmpdir(), prefix));
@@ -41,16 +40,7 @@ export function commitAll(root: string, message: string): string {
   return git(root, "rev-parse", "HEAD");
 }
 
-/** Set a fresh temporary directory as MEMORY_STORE_ROOT; answer it. */
-export function useTemporaryStoreRoot(): string {
-  const storeRoot = createTemporaryDir("repo-map-store-");
-  process.env.MEMORY_STORE_ROOT = storeRoot;
-  return storeRoot;
-}
-
-/** Remove every directory the helpers created and restore MEMORY_STORE_ROOT. */
+/** Remove every directory the helpers created. */
 export function cleanUpTestWorld(): void {
   for (const directory of temporaryDirs.splice(0)) rmSync(directory, { recursive: true, force: true });
-  if (originalStoreRoot === undefined) delete process.env.MEMORY_STORE_ROOT;
-  else process.env.MEMORY_STORE_ROOT = originalStoreRoot;
 }

@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   changedFilesSince,
-  changedLineCount,
   headCommit,
   ignoredTrackedFiles,
   isCommitKnown,
@@ -114,36 +113,6 @@ describe("changedFilesSince", () => {
     expect(await changedFilesSince(root, firstCommit)).toEqual(new Set(["a.txt", "new.txt", "old.txt"]));
     expect(await changedFilesSince(root, firstCommit, secondCommit)).toEqual(new Set(["a.txt"]));
     await expect(changedFilesSince(root, UNKNOWN_SHA)).rejects.toThrow(Error);
-  });
-});
-
-describe("changedLineCount", () => {
-  test("counts added plus deleted lines, binaries as 0, names literally", async () => {
-    const root = createRepository();
-    writeFile(root, "a.txt", "one\ntwo\n");
-    writeFile(root, "same.txt", "same\n");
-    writeFile(root, "image.bin", new Uint8Array([0, 1, 2, 0, 3]));
-    writeFile(root, "gone.txt", "1\n2\n3\n");
-    writeFile(root, "star*.txt", "s\n");
-    writeFile(root, "starx.txt", "x\n");
-    const firstCommit = commitAll(root, "first");
-    writeFile(root, "a.txt", "one\nthree\nfour\n");
-    writeFile(root, "image.bin", new Uint8Array([0, 9, 9, 0, 9]));
-    unlinkSync(join(root, "gone.txt"));
-    writeFile(root, "star*.txt", "s\nt\n");
-    writeFile(root, "starx.txt", "x\ny\nz\n");
-    commitAll(root, "second");
-
-    const expectedCounts: [string, number][] = [
-      ["a.txt", 3],
-      ["same.txt", 0],
-      ["image.bin", 0],
-      ["gone.txt", 3],
-      ["star*.txt", 1],
-    ];
-    for (const [file, expectedCount] of expectedCounts) {
-      expect(await changedLineCount(root, file, firstCommit)).toBe(expectedCount);
-    }
   });
 });
 

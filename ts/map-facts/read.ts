@@ -4,9 +4,22 @@
  */
 import { listMemories, MemoryStoreError, readMemory, type MemoryEntry } from "memory-store";
 import { changedFilesSince, headCommit, isCommitKnown } from "../git.ts";
-import { citedFiles, MAP_DIRECTORY, mapPath, stampCommit } from "./fact.ts";
+import { MAP_DIRECTORY, mapPath, parseStoredFact } from "./fact.ts";
 
-export interface MapFact { id: string; text: string; commit: string | null; cites: string[]; changed: string[]; stale: boolean }
+/**
+ * A fact marked against the tip.
+ * - `text`: the body only, without files line and stamp
+ * - `changed`: the files that differ between `commit` and the tip
+ * - stale without stamp, without files, with a commit unknown here, or with a changed file
+ */
+export interface MapFact {
+  id: string;
+  text: string;
+  commit: string | null;
+  files: string[];
+  changed: string[];
+  stale: boolean;
+}
 export interface MapFile { path: string; description: string; updated: string; facts: MapFact[] }
 export interface MapReadOptions { root?: string; paths?: readonly string[]; tip?: string }
 
@@ -73,15 +86,16 @@ function factMarker(repositoryDir: string, head: string): (id: string, text: str
     }
     return changed;
   };
-  return async (id, text) => {
-    const commit = stampCommit(text);
-    const cites = citedFiles(text);
-    if (commit === null) return { id, text, commit, cites, changed: [], stale: true };
-    if (commit === head) return { id, text, commit, cites, changed: [], stale: false };
+
+  return async (id, storedText) => {
+    const { body, files, commit } = parseStoredFact(storedText);
+    const unchanged: MapFact = { id, text: body, commit, files, changed: [], stale: false };
+    if (commit === null || files.length === 0) return { ...unchanged, stale: true };
+    if (commit === head) return unchanged;
     const changedFiles = await changedSince(commit);
-    if (changedFiles === null) return { id, text, commit, cites, changed: [], stale: true };
-    const changed = cites.filter((file) => changedFiles.has(file.replace(/^\.\//, "")));
-    return { id, text, commit, cites, changed, stale: changed.length > 0 };
+    if (changedFiles === null) return { ...unchanged, stale: true };
+    const changed = files.filter((file) => changedFiles.has(file));
+    return { ...unchanged, changed, stale: changed.length > 0 };
   };
 }
 

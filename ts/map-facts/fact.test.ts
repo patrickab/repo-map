@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { citedFiles, mapPath, mapPathOrNull, stampCommit, stampedText } from "./fact.ts";
+import { checkFactSize, MAX_FACT_CHARS, mapPath, mapPathOrNull, normalizedFiles, parseStoredFact, storedFactText } from "./fact.ts";
 
 describe("mapPath and mapPathOrNull", () => {
   test.each(["map/a/b", "a/b", " /map/a/b "])("%p normalises to map/a/b", (path) => {
@@ -13,26 +13,35 @@ describe("mapPath and mapPathOrNull", () => {
   });
 });
 
-describe("stampedText and stampCommit", () => {
-  test("a stamped text carries the commit on its last line", () => {
-    const stamped = stampedText("a fact  \n", "0123abc");
-    expect(stamped).toBe("a fact\n(explored at 0123abc)");
-    expect(stampCommit(stamped)).toBe("0123abc");
+describe("storedFactText and parseStoredFact", () => {
+  test("the stored text is body, files line and stamp, and parses back", () => {
+    const stored = storedFactText("a fact\nover two lines  \n", ["ts/a.ts", "x.md"], "0123abc");
+    expect(stored).toBe("a fact\nover two lines\nfiles: ts/a.ts, x.md\n(explored at 0123abc)");
+    expect(parseStoredFact(stored)).toEqual({ body: "a fact\nover two lines", files: ["ts/a.ts", "x.md"], commit: "0123abc" });
   });
 
-  test.each(["(explored at 0123abc)\nmore text", "no stamp"])("%p has no stamp", (text) => {
-    expect(stampCommit(text)).toBeNull();
+  test.each([
+    ["an old fact without files line", "cites a.ts:1\n(explored at 0123abc)", { body: "cites a.ts:1", files: [], commit: "0123abc" }],
+    ["a text without stamp", "files: a.ts\nno stamp", { body: "files: a.ts\nno stamp", files: [], commit: null }],
+    ["a stamp that is not last", "(explored at 0123abc)\nmore", { body: "(explored at 0123abc)\nmore", files: [], commit: null }],
+  ])("%s", (_name, text, parsed) => {
+    expect(parseStoredFact(text)).toEqual(parsed);
   });
 });
 
-test.each([
-  ["a.txt:1", ["a.txt"]],
-  ["src/x.ts:10-20 and src/x.ts:30", ["src/x.ts"]],
-  ["Makefile:3 docker/Dockerfile:1", ["Makefile", "docker/Dockerfile"]],
-  ["./a.txt:2", ["./a.txt"]],
-  ["see b.md:4, then a.txt:1", ["b.md", "a.txt"]],
-  ["no cite here", []],
-  ["a.txt without line", []],
-])("citedFiles of %p", (text, cites) => {
-  expect(citedFiles(text)).toEqual(cites);
+test("normalizedFiles trims, drops ./ and duplicates, keeps the order", () => {
+  expect(normalizedFiles([" b.ts ", "./a.ts", "b.ts", "a.ts"])).toEqual(["b.ts", "a.ts"]);
+});
+
+describe("checkFactSize", () => {
+  test.each(["one line", `${"x".repeat(MAX_FACT_CHARS)}\n`, "two lines\nof one paragraph"])("accepts %#", (text) => {
+    expect(() => checkFactSize(text)).not.toThrow();
+  });
+
+  test.each(["", " \n ", "x".repeat(MAX_FACT_CHARS + 1), "first paragraph\n\nsecond paragraph", "first\n  \nsecond"])(
+    "refuses %#",
+    (text) => {
+      expect(() => checkFactSize(text)).toThrow("map_write:");
+    },
+  );
 });

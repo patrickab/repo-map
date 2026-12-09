@@ -1,14 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import type { MapFact, MapFile } from "./read.ts";
-import { byLastChange, mapFacts, mapFactsOf, mapListing, mapSubjectFiles, RENDERED_MAP_NOTE, renderMap, staleFacts } from "./render.ts";
+import { byLastChange, mapFacts, mapFactsOf, mapListing, staleFacts } from "./render.ts";
 import { factText, seedMapFile, TEST_STORE, temporaryRoot, twoCommitRepository } from "./test-kit.ts";
 
 function current(id: string, text: string): MapFact {
-  return { id, text, commit: "abc", cites: [], changed: [], stale: false };
+  return { id, text, commit: "abc", files: ["a.txt"], changed: [], stale: false };
 }
 
-function stale(id: string, text: string, commit: string | null = "abc", changed: string[] = []): MapFact {
-  return { id, text, commit, cites: changed, changed, stale: true };
+function stale(id: string, text: string, commit: string | null = "abc", files: string[] = ["a.txt"], changed: string[] = []): MapFact {
+  return { id, text, commit, files, changed, stale: true };
 }
 
 const fileA: MapFile = {
@@ -20,20 +20,8 @@ const fileA: MapFile = {
 const fileB: MapFile = { path: "map/area/b", description: "B", updated: "2024-01-01T00:00:00Z", facts: [stale("b1", "b stale")] };
 const fileC: MapFile = { path: "map/area/c", description: "C", updated: "2024-02-01T00:00:00Z", facts: [current("c1", "c fact")] };
 
-describe("renderMap", () => {
-  test("current facts oldest first, files by last change", () => {
-    const expected = [RENDERED_MAP_NOTE, "### map/area/c — C\n- [c1] c fact", "### map/area/a — A\n- [a1] a old\n- [a3] a new"].join("\n\n");
-    expect(renderMap([fileA, fileB, fileC])).toBe(expected);
-  });
-
-  test("no current facts", () => {
-    expect(renderMap([])).toBe(`${RENDERED_MAP_NOTE}\n\n(no current facts)`);
-    expect(renderMap([fileB])).toBe(`${RENDERED_MAP_NOTE}\n\n(no current facts)`);
-  });
-});
-
 describe("mapListing and byLastChange", () => {
-  test("lines by last change with stale counts", () => {
+  test("lines by last change, oldest first, with stale counts", () => {
     const files = [fileA, fileB, fileC];
     expect(mapListing(files).split("\n")).toEqual([
       "- map/area/b — B · 1 facts [stale: 1 of 1]",
@@ -56,17 +44,27 @@ describe("mapFacts, staleReason and staleFacts", () => {
     path: "map/area/s",
     description: "S",
     updated: "",
-    facts: [current("f1", "fine"), stale("f2", "unstamped", null), stale("f3", "unknown"), stale("f4", "changed", "abc", ["a.txt", "src/b.ts"])],
+    facts: [
+      current("f1", "fine"),
+      stale("f2", "unstamped", null, []),
+      stale("f3", "old", "abc", []),
+      stale("f4", "unknown"),
+      stale("f5", "changed", "abc", ["a.txt", "src/b.ts", "c.md"], ["a.txt", "src/b.ts"]),
+    ],
   };
 
-  test("whole file with stale marks", () => {
+  test("whole file with files and stale marks", () => {
     expect(mapFacts([file])).toBe(
       [
         "### map/area/s — S",
         "- [f1] fine",
+        "  files: a.txt",
         "- [f2] [stale: no stamp] unstamped",
-        "- [f3] [stale: its commit is unknown here] unknown",
-        "- [f4] [stale: changed a.txt, src/b.ts] changed",
+        "- [f3] [stale: no files listed] old",
+        "- [f4] [stale: its commit is unknown here] unknown",
+        "  files: a.txt",
+        "- [f5] [stale: changed a.txt, src/b.ts] changed",
+        "  files: a.txt, src/b.ts, c.md",
       ].join("\n"),
     );
   });
@@ -74,28 +72,21 @@ describe("mapFacts, staleReason and staleFacts", () => {
   test("stale facts with reasons", () => {
     expect(staleFacts([file])).toEqual([
       { path: "map/area/s", id: "f2", text: "unstamped", reason: "no stamp" },
-      { path: "map/area/s", id: "f3", text: "unknown", reason: "its commit is unknown here" },
-      { path: "map/area/s", id: "f4", text: "changed", reason: "changed a.txt, src/b.ts" },
+      { path: "map/area/s", id: "f3", text: "old", reason: "no files listed" },
+      { path: "map/area/s", id: "f4", text: "unknown", reason: "its commit is unknown here" },
+      { path: "map/area/s", id: "f5", text: "changed", reason: "changed a.txt, src/b.ts" },
     ]);
-  });
-});
-
-test("mapSubjectFiles", () => {
-  expect(mapSubjectFiles([fileA, fileB])).toEqual({
-    "map/area/a.md": "# map/area/a — A\n\n- [a1] a old\n- [a3] a new\n",
-    "map/area/b.md": "# map/area/b — B\n\n(no current facts)\n",
   });
 });
 
 test("mapFactsOf marks stale facts and names missing paths", async () => {
   const { repository, firstCommit } = twoCommitRepository();
   const root = temporaryRoot();
-  const text = factText("see a.txt:1", firstCommit);
-  await seedMapFile(root, "map/waves/x", "X", [{ id: "x1", text }]);
+  await seedMapFile(root, "map/waves/x", "X", [{ id: "x1", text: factText("about a", firstCommit, ["a.txt"]) }]);
   const result = await mapFactsOf(TEST_STORE, repository, ["map/waves/x", "map/waves/none", "not-a-map-path/a/b/c"], { root });
   expect(result).toBe(
     [
-      `### map/waves/x — X\n- [x1] [stale: changed a.txt] ${text}`,
+      "### map/waves/x — X\n- [x1] [stale: changed a.txt] about a\n  files: a.txt",
       "### map/waves/none (missing from the map)",
       "### not-a-map-path/a/b/c (missing from the map)",
     ].join("\n\n"),

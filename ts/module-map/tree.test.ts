@@ -35,14 +35,27 @@ describe("readTree", () => {
     expect(tree.paths.filter((path) => tree.excluded.includes(path))).toEqual([]);
   });
 
-  test("always leaves out the tracked .docs/ folder", async () => {
+  test("always leaves out test files and test folders", async () => {
     const root = createRepository();
-    for (const path of ["README.md", ".docs/x.md", ".docs/module-map.md"]) writeRepositoryFile(root, path, "x\n");
+    const testFiles = ["src/a.test.ts", "src/b.spec.js", "src/c_test.go", "src/test_d.py", "test/e.ts", "tests/b.ts", "src/__tests__/c.ts"];
+    const otherFiles = ["src/a.ts", "src/test-kit.ts", "src/test_helper.rb"];
+    for (const path of [...testFiles, ...otherFiles]) writeRepositoryFile(root, path, "x\n");
     commitAll(root, "files");
 
     const tree = await readTree(root);
 
-    expect(tree.paths).toEqual(["README.md"]);
-    expect(tree.excluded).toEqual([".docs/", ".docs/module-map.md", ".docs/x.md"]);
+    expect(tree.paths).toEqual(["src/", "src/a.ts", "src/test-kit.ts", "src/test_helper.rb"]);
+    expect(tree.excluded).toEqual([
+      "src/__tests__/",
+      "src/__tests__/c.ts",
+      "src/a.test.ts",
+      "src/b.spec.js",
+      "src/c_test.go",
+      "src/test_d.py",
+      "test/",
+      "test/e.ts",
+      "tests/",
+      "tests/b.ts",
+    ]);
   });
 });

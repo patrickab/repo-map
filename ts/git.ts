@@ -6,8 +6,6 @@
  */
 import { basename, dirname } from "node:path";
 
-const BINARY_COUNT_MARK = "-";
-
 /** Run git with `args` in `directory` and return its raw stdout; throw on a non-zero exit. */
 async function runGit(directory: string, args: string[]): Promise<string> {
   const process = Bun.spawn(["git", ...args], { cwd: directory, stdout: "pipe", stderr: "pipe" });
@@ -45,7 +43,7 @@ export async function ignoredTrackedFiles(repositoryDir: string, ignoreFile: str
 
 /** File paths of the tree of `commit`, relative to the repository root. */
 export async function trackedFilesAt(repositoryDir: string, commit: string): Promise<string[]> {
-  return splitNul(await runGit(repositoryDir, ["ls-tree", "-r", "--name-only", "-z", commit]));
+  return splitNul(await runGit(repositoryDir, ["ls-tree", "-r", "--full-tree", "--name-only", "-z", commit]));
 }
 
 /** Full 40-character sha of HEAD. */
@@ -72,27 +70,6 @@ export async function changedFilesSince(
 ): Promise<Set<string>> {
   const output = await runGit(repositoryDir, ["diff", "--name-only", "--no-renames", "-z", `${commit}..${tip}`]);
   return new Set(splitNul(output));
-}
-
-/** Added plus deleted lines of `file` between `commit` and HEAD; 0 for a binary or unchanged file. `repositoryDir` must be the repository root: `file` is resolved against it. */
-export async function changedLineCount(repositoryDir: string, file: string, commit: string): Promise<number> {
-  const output = await runGit(repositoryDir, [
-    "--literal-pathspecs",
-    "diff",
-    "--numstat",
-    "--no-renames",
-    `${commit}..HEAD`,
-    "--",
-    file,
-  ]);
-  let lineCount = 0;
-  for (const line of output.split("\n").filter((entry) => entry.length > 0)) {
-    const [added, deleted] = line.split("\t");
-    const isBinary = added === BINARY_COUNT_MARK || deleted === BINARY_COUNT_MARK;
-    if (isBinary) continue;
-    lineCount += Number(added) + Number(deleted);
-  }
-  return lineCount;
 }
 
 /** Primary checkout of the repository `directory` belongs to, also from a linked worktree. */

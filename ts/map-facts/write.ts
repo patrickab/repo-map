@@ -1,20 +1,44 @@
 /**
  * Writes the repository map: adds, replaces, retires and moves facts of map files in memory-store.
- * Consumes the memory-store library and ts/map-facts/fact.ts; provides the write part of the contract `map-facts`.
+ * Consumes the memory-store library, ts/git.ts and ts/map-facts/fact.ts; provides the write part of the contract `map-facts`.
  */
 import { applyMemoryOps, createMemoryStore, MemoryStoreError, readMemory, type Memory, type MemoryOp } from "memory-store";
-import { citedFiles, MAP_DIRECTORY, mapPath, stampedText } from "./fact.ts";
+import { isCommitKnown, trackedFilesAt } from "../git.ts";
+import { checkFactSize, MAP_DIRECTORY, mapPath, normalizedFiles, storedFactText } from "./fact.ts";
 
-export interface MapWrite { store: string; commit: string; path: string; text: string; description?: string; id?: string; root?: string }
+/**
+ * A fact to add, or to put in place of the fact `id`.
+ * - `files`: the repository files the fact is about, each in the tree of `commit`; a change to one marks the fact stale
+ * - `text`: the body, one short paragraph; repo-map adds the files line and the stamp
+ */
+export interface MapWrite {
+  store: string;
+  repositoryDir: string;
+  commit: string;
+  path: string;
+  text: string;
+  files: readonly string[];
+  description?: string;
+  id?: string;
+  root?: string;
+}
 
 const HEX_COMMIT = /^[0-9a-f]+$/;
 
-/** Apply `ops` in one call; throws on the first failed op. */
-async function applyOps(store: string, ops: MemoryOp[], root: string | undefined): Promise<void> {
+/** Apply `ops` in one call; throws on the first failed op, else answers the id of each op's fact. */
+async function applyOps(store: string, ops: MemoryOp[], root: string | undefined): Promise<(string | undefined)[]> {
   const results = await applyMemoryOps(store, ops, { root });
-  for (const result of results) {
+  return results.map((result) => {
     if (!result.ok) throw new Error(`${result.error}: ${result.message}`);
-  }
+    return result.id;
+  });
+}
+
+/** Apply the add or update `op`; answers the id of its fact. */
+async function applyFactOp(store: string, op: MemoryOp, root: string | undefined): Promise<string> {
+  const [id] = await applyOps(store, [op], root);
+  if (id === undefined) throw new Error(`memory-store answered no fact id for the ${op.op} at ${op.path}`);
+  return id;
 }
 
 /** The trimmed description, undefined when empty; throws for one with a line break. */
@@ -24,23 +48,37 @@ function subjectOf(description: string | undefined): string | undefined {
   return subject;
 }
 
-/** Adds a fact to the file `path`, or replaces its fact `id`; the text is stamped with `commit`. */
-export async function mapWrite(write: MapWrite): Promise<{ op: "add" | "update"; path: string }> {
+/** Throws unless every one of `files` is a file in the tree of `commit`. */
+async function checkFilesExist(repositoryDir: string, commit: string, files: readonly string[]): Promise<void> {
+  if (!(await isCommitKnown(repositoryDir, commit))) {
+    throw new Error(`map_write: commit ${commit} is unknown to the repository at ${repositoryDir}`);
+  }
+  const treeFiles = new Set(await trackedFilesAt(repositoryDir, commit));
+  const missingFiles = files.filter((file) => !treeFiles.has(file));
+  if (missingFiles.length > 0) {
+    throw new Error(`map_write: no file in the tree of ${commit}: ${missingFiles.join(", ")}; give root-relative file paths`);
+  }
+}
+
+/** Adds a fact to the file `path`, or replaces its fact `id`; stores the body with the files line and the stamp of `commit`. */
+export async function mapWrite(write: MapWrite): Promise<{ op: "add" | "update"; path: string; id: string }> {
   const path = mapPath(write.path);
-  if (write.text.trim() === "") throw new Error("map_write: text must not be empty");
-  if (citedFiles(write.text).length === 0) throw new Error("map_write: text must cite at least one file:line");
+  checkFactSize(write.text);
+  const files = normalizedFiles(write.files);
+  if (files.length === 0) throw new Error("map_write: files must name at least one repository file the fact is about");
   if (!HEX_COMMIT.test(write.commit)) throw new Error(`map_write: commit ${JSON.stringify(write.commit)} must be a hex sha`);
   const description = subjectOf(write.description);
-  const text = stampedText(write.text, write.commit);
+  await checkFilesExist(write.repositoryDir, write.commit, files);
+  const text = storedFactText(write.text, files, write.commit);
   const describe = description === undefined ? {} : { description };
 
   await createMemoryStore(write.store, [MAP_DIRECTORY], { root: write.root });
   if (write.id === undefined) {
-    await applyOps(write.store, [{ op: "add", path, text, ...describe }], write.root);
-    return { op: "add", path };
+    const id = await applyFactOp(write.store, { op: "add", path, text, ...describe }, write.root);
+    return { op: "add", path, id };
   }
-  await applyOps(write.store, [{ op: "update", path, id: write.id, text, ...describe }], write.root);
-  return { op: "update", path };
+  const id = await applyFactOp(write.store, { op: "update", path, id: write.id, text, ...describe }, write.root);
+  return { op: "update", path, id };
 }
 
 /** The memory at `path`; a missing memory or store counts as one without facts. */

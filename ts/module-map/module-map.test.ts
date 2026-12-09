@@ -1,40 +1,35 @@
 import { afterEach, expect, test } from "bun:test";
-import { readModuleMap, removeDescriptions, staleEntries, writeDescriptions } from "./index.ts";
-import { cleanUpTestWorld, commitAll, createRepository, git, useTemporaryStoreRoot, writeRepositoryFile } from "./test-support.ts";
+import { rmSync } from "node:fs";
+import { join } from "node:path";
+import { readModuleMap } from "./index.ts";
+import { cleanUpTestWorld, commitAll, createRepository, writeRepositoryFile } from "./test-support.ts";
 
 afterEach(cleanUpTestWorld);
 
-test("the module map renders descriptions and follows the repository through a commit and a removal", async () => {
-  useTemporaryStoreRoot();
+test("the module map shows header lines of files, leaves out tests, and follows the files on disk", async () => {
   const root = createRepository();
-  writeRepositoryFile(root, "README.md", "readme");
-  writeRepositoryFile(root, "src/main.ts", "main");
-  writeRepositoryFile(root, "src/util.ts", "util");
+  writeRepositoryFile(root, "README.md", "# The project\n");
+  writeRepositoryFile(root, "src/README.md", "# Sources of the program\n");
+  writeRepositoryFile(root, "src/main.ts", "/** ★ Program entry. */\nmain();\n");
+  writeRepositoryFile(root, "src/main.test.ts", "/** Tests. */\n");
+  writeRepositoryFile(root, "src/util.ts", "export const x = 1;\n");
+  writeRepositoryFile(root, "lib/a.ts", "// Lib a.\n");
   commitAll(root, "first");
-  await writeDescriptions(
-    root,
-    [
-      { path: "src/main.ts", line: "★ Program entry" },
-      { path: "src/", line: "Sources" },
-    ],
-    "tester",
-  );
 
-  expect(await readModuleMap(root)).toBe("- README.md — ?\n- src/ — Sources\n  - main.ts — ★ Program entry\n  - util.ts — ?\n");
+  const expectedLines = [
+    "- README.md",
+    "- lib/",
+    "  - a.ts — Lib a.",
+    "- src/",
+    "  - README.md",
+    "  - main.ts — ★ Program entry.",
+    "  - util.ts",
+  ];
+  expect(await readModuleMap(root)).toBe(`${expectedLines.join("\n")}\n`);
 
-  git(root, "rm", "-q", "src/main.ts");
-  writeRepositoryFile(root, "src/extra.ts", "extra");
-  commitAll(root, "second");
-
+  writeRepositoryFile(root, "src/util.ts", "// Small helpers.\n");
+  rmSync(join(root, "lib/a.ts"));
   const text = await readModuleMap(root);
-  expect(text).toContain("extra.ts — ?");
-  expect(text).not.toContain("main.ts");
-  const entries = await staleEntries(root);
-  const reasonOf = (path: string) => entries.find((entry) => entry.path === path)?.reason;
-  expect(reasonOf("src/main.ts")).toBe("gone");
-  expect(reasonOf("src/")).toBe("changed");
-  for (const path of ["src/extra.ts", "README.md", "src/util.ts"]) expect(reasonOf(path)).toBe("missing");
-
-  await removeDescriptions(root, ["src/main.ts"], "tester");
-  expect((await staleEntries(root)).some((entry) => entry.path === "src/main.ts")).toBe(false);
+  expect(text).toContain("  - util.ts — Small helpers.\n");
+  expect(text).toContain("  - a.ts\n");
 });

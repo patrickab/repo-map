@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createMemoryStore, readMemory } from "memory-store";
-import { stampedText } from "./fact.ts";
+import { storedFactText } from "./fact.ts";
 
 export const TEST_STORE = "repo";
 export const UNKNOWN_SHA = "0123456789abcdef0123456789abcdef01234567";
@@ -38,13 +38,14 @@ export function createRepository(): string {
   return repository;
 }
 
-/** Write `files` (path -> content), commit them and answer the commit's sha. */
-export function commitFiles(repository: string, files: Record<string, string>): string {
+/** Write `files` (path -> content), delete `removedPaths`, commit and answer the commit's sha. */
+export function commitFiles(repository: string, files: Record<string, string>, removedPaths: readonly string[] = []): string {
   for (const [path, content] of Object.entries(files)) {
     const target = join(repository, path);
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, content);
   }
+  for (const path of removedPaths) rmSync(join(repository, path));
   git(repository, "add", "-A");
   git(repository, "commit", "-q", "-m", "commit");
   return git(repository, "rev-parse", "HEAD");
@@ -83,9 +84,14 @@ export async function seedMapFile(root: string, path: string, description: strin
   writeFileSync(file, JSON.stringify({ description, facts: storedFacts }, null, 2));
 }
 
-/** The text of a fact stamped at `commit`. */
-export function factText(text: string, commit: string): string {
-  return stampedText(text, commit);
+/** The stored text of the fact `body` about `files`, stamped at `commit`. */
+export function factText(body: string, commit: string, files: readonly string[]): string {
+  return storedFactText(body, files, commit);
+}
+
+/** The stored text of a fact stamped at `commit` before facts carried a files line. */
+export function legacyFactText(text: string, commit: string): string {
+  return `${text}\n(explored at ${commit})`;
 }
 
 /** The active facts `{id, text}` of the map file `path`, newest first. */
