@@ -4,7 +4,9 @@ The directory pages of a repository (overview with versions and staleness, own f
 
 ## Install
 
-- memory-store is a `git+file:///home/noob/git/memory-store` dependency pinned to a commit in `bun.lock`; `bun update memory-store` moves the pin
+- memory-store is the GitHub dependency `github:patrickab/memory-store#<sha>`, pinned by commit in `package.json` and `bun.lock`
+  - Move the pin once the new commit is pushed to GitHub: `bun add github:patrickab/memory-store#<new-sha>` (rewrites both files; `bun update memory-store` keeps a sha pin unchanged)
+  - Test an unpushed memory-store change: `bun link` in the memory-store checkout, then `bun link memory-store` here; never commit the result, `bun install --frozen-lockfile` restores the pin
 - `bun install`
 - `bun test` runs the tests, `bun run types` the type check
 - Library: `import { ... } from "repo-map"`

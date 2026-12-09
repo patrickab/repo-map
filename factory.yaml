@@ -1,12 +1,14 @@
 # repo-map: the module map and the directory pages of a repository.
 #
-# TypeScript (Bun) under ts/; memory-store is a git+file dependency
-# pinned to a commit in bun.lock (`bun update memory-store` moves it).
+# TypeScript (Bun) under ts/; memory-store is a GitHub dependency pinned
+# by commit in package.json and bun.lock (README: Install).
 hooks:
   after_create:
     - [bun, install, --frozen-lockfile]
   after_merge:
     - [bun, install, --frozen-lockfile]
+  after_land:
+    - [bash, -c, 'git -C "$FACTORY_REPO" push origin "$FACTORY_BRANCH"']
 gates:
   - [bun, run, types]
 task_gates: []

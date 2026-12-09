@@ -13,7 +13,7 @@
     "types": "tsc --noEmit"
   },
   "dependencies": {
-    "memory-store": "git+file:///home/noob/git/memory-store"
+    "memory-store": "github:patrickab/memory-store#96075ca51a570fd96fd5de7b2967e4ca3a3bc425"
   },
   "devDependencies": {
     "@types/bun": "latest",

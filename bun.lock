@@ -5,7 +5,7 @@
     "": {
       "name": "repo-map",
       "dependencies": {
-        "memory-store": "git+file:///home/noob/git/memory-store",
+        "memory-store": "github:patrickab/memory-store#96075ca51a570fd96fd5de7b2967e4ca3a3bc425",
       },
       "devDependencies": {
         "@types/bun": "latest",
@@ -20,7 +20,7 @@
 
     "bun-types": ["bun-types@1.4.5", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg=="],
 
-    "memory-store": ["memory-store@git+file:///home/noob/git/memory-store#082014b4d08e2a507a44ff24bf5f2e76a5f33c84", { "bin": { "memory-store": "ts/cli/main.ts" } }, "082014b4d08e2a507a44ff24bf5f2e76a5f33c84"],
+    "memory-store": ["memory-store@github:patrickab/memory-store#96075ca", { "bin": { "memory-store": "ts/cli/main.ts" } }, "patrickab-memory-store-96075ca", "sha512-oCpnCmV4AFPCj2rFtYzwor/5sIHcSvS7wov9k26jx7gWEmodBHIYVzpy/691JMpKfJqXgAjRf3cjUGn7uekLrw=="],
 
     "typescript": ["typescript@5.9.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw=="],
 
