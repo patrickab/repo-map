@@ -1,7 +1,7 @@
 /**
  * The git helpers of repo-map: the only place that starts a git process.
  *
- * - Every helper reads only and throws on a failing git call, except isCommitKnown
+ * - Every helper reads only and throws on a failing git call
  * - Commit-based helpers speak in paths relative to the repository root
  * - Reading at a commit (ignoredFilesAt, fileContentsAt) never writes the repository's index, working tree or refs,
  *   and starts a number of git processes that does not depend on the number of paths
@@ -125,26 +125,6 @@ function parseBlobContents(output: Uint8Array, paths: readonly string[]): Map<st
 export async function headCommit(repositoryDir: string): Promise<string> {
   const output = await runGit(repositoryDir, ["rev-parse", "--verify", "HEAD"]);
   return output.trim();
-}
-
-/** Whether the repository holds a commit object for `commit`. */
-export async function isCommitKnown(repositoryDir: string, commit: string): Promise<boolean> {
-  try {
-    await runGit(repositoryDir, ["cat-file", "-e", `${commit}^{commit}`]);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** Files that differ between `commit` and `tip`, a rename as both names. */
-export async function changedFilesSince(
-  repositoryDir: string,
-  commit: string,
-  tip: string = "HEAD",
-): Promise<Set<string>> {
-  const output = await runGit(repositoryDir, ["diff", "--name-only", "--no-renames", "-z", `${commit}..${tip}`]);
-  return new Set(splitNul(output));
 }
 
 /** Primary checkout of the repository `directory` belongs to, also from a linked worktree. */

@@ -1,15 +1,14 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { repoStoreName } from "./git.ts";
-import { readMap } from "./map-facts/read.ts";
-import { staleFactsText } from "./map-facts/render.ts";
-import { temporaryDir, temporaryRoot, twoCommitRepository } from "./map-facts/test-kit.ts";
-import { mapWrite } from "./map-facts/write.ts";
-import { readModuleMap } from "./module-map/index.ts";
+import { cleanUpTestWorld, commitAll, createRepository, createTemporaryDirectory, writeRepositoryFile } from "./module-map/test-support.ts";
+import { readPage, writeOverview } from "./pages/page.ts";
+import { renderPage } from "./pages/render.ts";
+
+afterEach(cleanUpTestWorld);
 
 const CLI_PATH = join(import.meta.dir, "cli.ts");
-const NO_STALE_LINE = "No fact of the map is stale.";
 
 interface CommandRun { exitCode: number; stdout: string; stderr: string }
 
@@ -19,15 +18,19 @@ function runCommand(args: readonly string[], cwd: string, root: string): Command
   return { exitCode: result.exitCode, stdout: result.stdout.toString(), stderr: result.stderr.toString() };
 }
 
-/** A two-commit repository with a stale fact about a.txt and a current one about b.txt, both stamped at the first commit. */
-async function repositoryWithMap(): Promise<{ repository: string; root: string; store: string }> {
-  const { repository, firstCommit } = twoCommitRepository();
-  const root = temporaryRoot();
+/** A committed repository with a root file and the folder `ts`, plus an empty store root. */
+function createWorld(): { repository: string; root: string } {
+  const repository = createRepository();
+  writeRepositoryFile(repository, "README.md", "# Readme\n");
+  writeRepositoryFile(repository, "ts/a.ts", "/** Alpha module. */\nexport const a = 1;\n");
+  commitAll(repository, "initial");
+  return { repository, root: createTemporaryDirectory() };
+}
+
+/** renderPage of `directory`, read with the store the command uses. */
+async function expectedPage(repository: string, root: string, directory: string): Promise<string> {
   const store = await repoStoreName(repository);
-  const write = { store, repositoryDir: repository, commit: firstCommit, root };
-  await mapWrite({ ...write, path: "map/repo/a", description: "A", text: "about a", files: ["a.txt"] });
-  await mapWrite({ ...write, path: "map/repo/b", description: "B", text: "about b", files: ["b.txt"] });
-  return { repository, root, store };
+  return renderPage(await readPage(repository, directory, { store, root }));
 }
 
 interface Case {
@@ -37,51 +40,61 @@ interface Case {
 
 const cases: Case[] = [
   {
-    name: "a stale and a current fact: module map and the stale fact",
+    name: "no directory: the root's page",
     run: async () => {
-      const { repository, root, store } = await repositoryWithMap();
-      const staleSection = staleFactsText(await readMap(store, repository, { root }));
-      const result = runCommand([repository], temporaryDir(), root);
-      expect(result.stdout).toContain("about a");
-      expect(result.stdout).not.toContain("about b");
-      return { result, expectedStdout: `${await readModuleMap(repository)}\n${staleSection}\n`, expectedExitCode: 0, isStderrEmpty: true };
+      const { repository, root } = createWorld();
+      const result = runCommand([repository], createTemporaryDirectory(), root);
+      return { result, expectedStdout: await expectedPage(repository, root, ""), expectedExitCode: 0, isStderrEmpty: true };
     },
   },
   {
-    name: "no map in the root: module map and the no-stale line",
+    name: "a directory: its page with the written overview",
     run: async () => {
-      const { repository } = twoCommitRepository();
-      const result = runCommand([repository], temporaryDir(), temporaryRoot());
-      return { result, expectedStdout: `${await readModuleMap(repository)}\n${NO_STALE_LINE}\n`, expectedExitCode: 0, isStderrEmpty: true };
+      const { repository, root } = createWorld();
+      const store = await repoStoreName(repository);
+      const author = { role: "coder", id: "c-1" };
+      await writeOverview({ repositoryDir: repository, store, root, directory: "ts", base: null, author, text: "The sources." });
+      const result = runCommand([repository, "ts"], createTemporaryDirectory(), root);
+      expect(result.stdout).toContain("The sources.");
+      return { result, expectedStdout: await expectedPage(repository, root, "ts"), expectedExitCode: 0, isStderrEmpty: true };
     },
   },
   {
     name: "no argument, cwd inside the repository: the same output as with the path",
     run: async () => {
-      const { repository, root } = await repositoryWithMap();
-      const expectedStdout = runCommand([repository], temporaryDir(), root).stdout;
-      return { result: runCommand([], repository, root), expectedStdout, expectedExitCode: 0, isStderrEmpty: true };
+      const { repository, root } = createWorld();
+      const expectedStdout = runCommand([repository], createTemporaryDirectory(), root).stdout;
+      return { result: runCommand([], join(repository, "ts"), root), expectedStdout, expectedExitCode: 0, isStderrEmpty: true };
+    },
+  },
+  {
+    name: "unknown directory: exit 1",
+    run: async () => {
+      const { repository, root } = createWorld();
+      const result = runCommand([repository, "missing"], repository, root);
+      return { result, expectedStdout: "", expectedExitCode: 1, isStderrEmpty: false };
     },
   },
   {
     name: "no git repository: exit 1",
     run: async () => {
-      const directory = temporaryDir();
-      return { result: runCommand([directory], directory, temporaryRoot()), expectedStdout: "", expectedExitCode: 1, isStderrEmpty: false };
+      const directory = createTemporaryDirectory();
+      const result = runCommand([directory], directory, createTemporaryDirectory());
+      return { result, expectedStdout: "", expectedExitCode: 1, isStderrEmpty: false };
     },
   },
   {
     name: "unknown flag: exit 2",
     run: async () => {
-      const { repository } = twoCommitRepository();
-      return { result: runCommand(["--help"], repository, temporaryRoot()), expectedStdout: "", expectedExitCode: 2, isStderrEmpty: false };
+      const { repository, root } = createWorld();
+      return { result: runCommand(["--help"], repository, root), expectedStdout: "", expectedExitCode: 2, isStderrEmpty: false };
     },
   },
   {
-    name: "two paths: exit 2",
+    name: "a third argument: exit 2",
     run: async () => {
-      const { repository } = twoCommitRepository();
-      const result = runCommand([repository, repository], repository, temporaryRoot());
+      const { repository, root } = createWorld();
+      const result = runCommand([repository, "ts", "extra"], repository, root);
       return { result, expectedStdout: "", expectedExitCode: 2, isStderrEmpty: false };
     },
   },
@@ -97,10 +110,9 @@ describe("repo-map command", () => {
     });
   }
 
-  test("writes nothing to the store root", async () => {
-    const { repository } = twoCommitRepository();
-    const root = temporaryRoot();
-    expect(runCommand([repository], repository, root).exitCode).toBe(0);
+  test("writes nothing to the store root", () => {
+    const { repository, root } = createWorld();
+    expect(runCommand([repository, "ts"], repository, root).exitCode).toBe(0);
     expect(readdirSync(root)).toEqual([]);
   });
 });

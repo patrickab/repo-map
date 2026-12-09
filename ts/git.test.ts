@@ -3,12 +3,10 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, unlinkSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  changedFilesSince,
   fileContentsAt,
   headCommit,
   ignoredFilesAt,
   ignoredTrackedFiles,
-  isCommitKnown,
   primaryCheckoutDir,
   repoStoreName,
   repositoryRoot,
@@ -84,8 +82,8 @@ describe("ignoredTrackedFiles", () => {
   });
 });
 
-describe("headCommit, isCommitKnown", () => {
-  test("read HEAD and tell known from unknown commits", async () => {
+describe("headCommit", () => {
+  test("reads HEAD", async () => {
     const root = createRepository();
     writeFile(root, "a.txt", "a\n");
     commitAll(root, "first");
@@ -93,28 +91,6 @@ describe("headCommit, isCommitKnown", () => {
     const head = await headCommit(root);
     expect(head).toMatch(/^[0-9a-f]{40}$/);
     expect(head).toBe(git(root, "rev-parse", "HEAD"));
-    expect(await isCommitKnown(root, head)).toBe(true);
-    expect(await isCommitKnown(root, UNKNOWN_SHA)).toBe(false);
-    expect(await isCommitKnown(root, "not a commit")).toBe(false);
-  });
-});
-
-describe("changedFilesSince", () => {
-  test("names modified, added and deleted files between commits", async () => {
-    const root = createRepository();
-    writeFile(root, "a.txt", "a\n");
-    writeFile(root, "old.txt", "old\n");
-    writeFile(root, "keep.txt", "keep\n");
-    const firstCommit = commitAll(root, "first");
-    writeFile(root, "a.txt", "a changed\n");
-    const secondCommit = commitAll(root, "second");
-    writeFile(root, "new.txt", "new\n");
-    unlinkSync(join(root, "old.txt"));
-    commitAll(root, "third");
-
-    expect(await changedFilesSince(root, firstCommit)).toEqual(new Set(["a.txt", "new.txt", "old.txt"]));
-    expect(await changedFilesSince(root, firstCommit, secondCommit)).toEqual(new Set(["a.txt"]));
-    await expect(changedFilesSince(root, UNKNOWN_SHA)).rejects.toThrow(Error);
   });
 });
 
