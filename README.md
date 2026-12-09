@@ -8,6 +8,7 @@ The module map (tree of tracked paths with one line each) and the map facts of a
 - `bun install`
 - `bun test` runs the tests, `bun run types` the type check
 - Library: `import { ... } from "repo-map"`
+- Command: `bun ts/cli.ts [<repo-path>]` from a checkout, `repo-map [<repo-path>]` as an installed dependency
 
 ## Where things are stored
 
@@ -72,3 +73,14 @@ Write rules (a refused write throws a `map_write:` error and leaves the store un
 - `files` names at least one repository file the fact is about, each a file in the tree of `commit`; trimmed, `./` dropped, duplicates dropped
 
 A fact is stale when it has no stamp, lists no files (a fact written before files lines), its commit is unknown to the repository, or one of its files changed, moved or went since that commit. `MapFact.text` is the body only.
+
+## Command line
+
+`repo-map [<repo-path>]` (`<repo-path>`: any directory inside a git worktree, default the current directory; no flags)
+
+- Prints the module map, a blank line, then the stale facts of the map in the form of `mapFactsOf` (`staleFactsText`), or `No fact of the map is stale.` when none is
+- Exit codes:
+  - 0: printed, nothing on stderr
+  - 1: reading failed (no git repository, no commit, unreadable map): `repo-map: <message>` on stderr, nothing on stdout
+  - 2: usage error (any flag, more than one path): the usage line on stderr, nothing read
+- Reads only: no git write, no store write; the store root is memory-store's own (`MEMORY_STORE_ROOT`, else `~/.pi/memory_store`)

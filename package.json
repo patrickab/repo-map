@@ -5,6 +5,9 @@
   "exports": {
     ".": "./ts/index.ts"
   },
+  "bin": {
+    "repo-map": "ts/cli.ts"
+  },
   "scripts": {
     "test": "bun test",
     "types": "tsc --noEmit"

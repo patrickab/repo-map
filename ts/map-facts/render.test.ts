@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { MapFact, MapFile } from "./read.ts";
-import { byLastChange, mapFacts, mapFactsOf, mapListing, staleFacts } from "./render.ts";
+import { byLastChange, mapFacts, mapFactsOf, mapListing, staleFacts, staleFactsText } from "./render.ts";
 import { factText, seedMapFile, TEST_STORE, temporaryRoot, twoCommitRepository } from "./test-kit.ts";
 
 function current(id: string, text: string): MapFact {
@@ -76,6 +76,26 @@ describe("mapFacts, staleReason and staleFacts", () => {
       { path: "map/area/s", id: "f4", text: "unknown", reason: "its commit is unknown here" },
       { path: "map/area/s", id: "f5", text: "changed", reason: "changed a.txt, src/b.ts" },
     ]);
+  });
+
+  test("staleFactsText: stale facts only, in mapFacts form, files without one left out", () => {
+    expect(staleFactsText([fileA, fileC, file, fileB])).toBe(
+      [
+        "### map/area/a — A\n- [a2] [stale: its commit is unknown here] a stale\n  files: a.txt",
+        [
+          "### map/area/s — S",
+          "- [f2] [stale: no stamp] unstamped",
+          "- [f3] [stale: no files listed] old",
+          "- [f4] [stale: its commit is unknown here] unknown",
+          "  files: a.txt",
+          "- [f5] [stale: changed a.txt, src/b.ts] changed",
+          "  files: a.txt, src/b.ts, c.md",
+        ].join("\n"),
+        "### map/area/b — B\n- [b1] [stale: its commit is unknown here] b stale\n  files: a.txt",
+      ].join("\n\n"),
+    );
+    expect(staleFactsText([fileC])).toBe("");
+    expect(staleFactsText([])).toBe("");
   });
 });
 

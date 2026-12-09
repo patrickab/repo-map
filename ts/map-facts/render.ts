@@ -71,3 +71,11 @@ export function staleFacts(files: readonly MapFile[]): StaleFact[] {
     facts.filter((fact) => fact.stale).map((fact) => ({ path, id: fact.id, text: fact.text, reason: staleReason(fact) })),
   );
 }
+
+/** The stale facts of `files` in the form of mapFacts; a file without a stale fact is left out. "" when none is stale. */
+export function staleFactsText(files: readonly MapFile[]): string {
+  const staleOnlyFiles = files
+    .map((file) => ({ ...file, facts: file.facts.filter((fact) => fact.stale) }))
+    .filter((file) => file.facts.length > 0);
+  return mapFacts(staleOnlyFiles);
+}
