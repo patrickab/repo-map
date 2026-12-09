@@ -3,7 +3,7 @@ import { readdirSync } from "node:fs";
 import { MAX_FACT_CHARS } from "./fact.ts";
 import { readMap } from "./read.ts";
 import { factText, seedMapFile, storedFacts, temporaryRoot, TEST_STORE, twoCommitRepository, UNKNOWN_SHA } from "./test-kit.ts";
-import { mapMove, mapRetire, mapWrite, type MapWrite } from "./write.ts";
+import { mapRetire, mapWrite, type MapWrite } from "./write.ts";
 
 /** Every map file with its stored fact texts (body, files line, stamp), newest first. */
 const texts = async (root: string, repository: string) =>
@@ -109,35 +109,6 @@ describe("mapWrite", () => {
     const fileC = files.find((file) => file.path === "map/area/c")!;
     expect(fileC.updated > fileA.updated).toBe(true);
     expect((await storedFacts(root, "map/area/c")).map((fact) => fact.text)).toEqual([factText("new", secondCommit, ["a.txt"]), older]);
-  });
-});
-
-describe("mapMove", () => {
-  test("moves facts with texts and order kept", async () => {
-    const root = temporaryRoot();
-    const { repository } = twoCommitRepository();
-    const one = factText("one", "abc1", ["a.txt"]);
-    const two = factText("two", "abc1", ["b.txt"]);
-    const three = factText("three", "abc1", ["a.txt"]);
-    await seedMapFile(root, "map/a/b", "b", [
-      { id: "f0", text: one, updated: "2024-01-01T00:00:00Z" },
-      { id: "f1", text: two, updated: "2024-01-02T00:00:00Z" },
-    ]);
-    await seedMapFile(root, "map/a/c", "c", [{ id: "f2", text: three }]);
-
-    expect(await mapMove(TEST_STORE, "map/a/b", "map/a/c", { root })).toEqual({ from: "map/a/b", into: "map/a/c", moved: 2 });
-    const afterFirst = await texts(root, repository);
-    expect(afterFirst).toHaveLength(1);
-    expect(afterFirst[0]!.path).toBe("map/a/c");
-    expect(afterFirst[0]!.description).toBe("c");
-    const factsOfC = afterFirst[0]!.texts;
-    expect([...factsOfC].sort()).toEqual([one, three, two]);
-    expect(factsOfC.indexOf(two)).toBeLessThan(factsOfC.indexOf(one));
-
-    await mapMove(TEST_STORE, "map/a/c", "map/a/d", { root });
-    expect(await texts(root, repository)).toEqual([{ path: "map/a/d", description: "c", texts: factsOfC }]);
-
-    await expect(mapMove(TEST_STORE, "map/a/b", "map/a/d", { root })).rejects.toThrow();
   });
 });
 

@@ -1,5 +1,5 @@
 /**
- * Writes the repository map: adds, replaces, retires and moves facts of map files in memory-store.
+ * Writes the repository map: adds, replaces and retires facts of map files in memory-store.
  * Consumes the memory-store library, ts/git.ts and ts/map-facts/fact.ts; provides the write part of the contract `map-facts`.
  */
 import { applyMemoryOps, createMemoryStore, MemoryStoreError, readMemory, type Memory, type MemoryOp } from "memory-store";
@@ -115,34 +115,4 @@ export async function mapRetire(
   const retires: MemoryOp[] = ids.map((factId) => ({ op: "retire", path: memoryPath, id: factId }));
   await applyOps(store, retires, options.root);
   return { path: memoryPath, retired: ids.length };
-}
-
-/** Moves every fact of `from` into `into`, texts and order kept; `into` gets the subject of `from` when it holds no fact. */
-export async function mapMove(
-  store: string,
-  from: string,
-  into: string,
-  options: { root?: string } = {},
-): Promise<{ from: string; into: string; moved: number }> {
-  const source = mapPath(from);
-  const target = mapPath(into);
-  if (source === target) {
-    throw new Error(`Cannot move ${source} into itself`);
-  }
-  const { root } = options;
-  const sourceMemory = await memoryToChange(store, source, root);
-  const targetMemory = await memoryOrEmpty(store, target, root);
-  const describe = targetMemory.facts.length === 0 ? { description: sourceMemory.description } : {};
-  const oldestFirst = [...sourceMemory.facts].reverse();
-
-  const adds: MemoryOp[] = oldestFirst.map((fact, index) => ({
-    op: "add",
-    path: target,
-    text: fact.text,
-    ...(index === 0 ? describe : {}),
-  }));
-  await applyOps(store, adds, root);
-  const retires: MemoryOp[] = oldestFirst.map((fact) => ({ op: "retire", path: source, id: fact.id }));
-  await applyOps(store, retires, root);
-  return { from: source, into: target, moved: oldestFirst.length };
 }

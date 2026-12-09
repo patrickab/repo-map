@@ -45,7 +45,7 @@ Rendered text:
 ## Map facts
 
 ```ts
-import { repoStoreName, headCommit, mapWrite, readMap, mapListing, mapFactsOf, staleFacts, mapRetire, mapMove } from "repo-map";
+import { repoStoreName, headCommit, mapWrite, readMap, mapListing, mapFactsOf, staleFacts, mapRetire } from "repo-map";
 
 const store = await repoStoreName(dir);
 const commit = await headCommit(dir);
@@ -56,7 +56,6 @@ console.log(mapListing(files));                      // one line per file, oldes
 console.log(await mapFactsOf(store, dir, ["map/repo/git-helpers"])); // files whole, stale facts marked
 const stale = staleFacts(files);                     // [{ path, id, text, reason }]
 await mapRetire(store, "map/repo/git-helpers", id);  // without id: every fact of the file
-await mapMove(store, "map/repo/old", "map/repo/new");
 ```
 
 Stored text of a fact (written by `mapWrite` only):
