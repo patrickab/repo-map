@@ -64,6 +64,10 @@ test("a narrow module map shows listed directories, their ancestors' folder line
       directories: [""],
       expectedLines: ["- README.md", "- lib/", "- src/"],
     },
+    {
+      directories: ["src"],
+      expectedLines: ["- src/", "  - core/", "  - main.ts — Program entry.", "  - ui/"],
+    },
   ];
   for (const { directories, expectedLines } of cases) {
     expect(await readModuleMap(root, { directories })).toBe(`${expectedLines.join("\n")}\n`);

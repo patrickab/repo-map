@@ -14,7 +14,7 @@ const HEADER_READ_BYTES = 16_384;
 const MAX_LINE_CHARS = 120;
 const ELLIPSIS = "…";
 const MISSING_FILE_CODES = new Set(["ENOENT", "EISDIR", "ENOTDIR"]);
-// A JSDoc line's leading star; the whitespace after it is indentation and stays.
+// A `/* */` block line's leading star; the whitespace after it is indentation and stays.
 const LEADING_STAR = /^\s*\*(?!\/)/;
 const LEADING_WHITESPACE = /^\s*/;
 
@@ -73,7 +73,8 @@ function blockCommentLines(text: string, blocks: readonly BlockMarks[]): string[
   if (block === undefined) return undefined;
   const closeIndex = text.indexOf(block.close, block.open.length);
   if (closeIndex === -1) return undefined;
-  return text.slice(block.open.length, closeIndex).split("\n");
+  const lines = text.slice(block.open.length, closeIndex).split("\n");
+  return block.open === "/*" ? lines.map((line) => line.replace(LEADING_STAR, "")) : lines;
 }
 
 /** The run of line comments `text` starts with, markers removed; undefined without one. */
@@ -111,7 +112,7 @@ export function headerComment(filePath: string, content: string): string | undef
   if (syntax === undefined) return undefined;
   const top = withoutPreamble(content);
   const commentLines = blockCommentLines(top, syntax.blocks) ?? lineCommentLines(top, syntax.lineMarker) ?? [];
-  const textLines = commentLines.map((line) => line.replace(LEADING_STAR, "").trimEnd());
+  const textLines = commentLines.map((line) => line.trimEnd());
   const isEmpty = textLines.every((line) => line === "");
   return isEmpty ? undefined : dedented(textLines).join("\n");
 }

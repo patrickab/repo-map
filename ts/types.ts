@@ -33,15 +33,15 @@ export interface Overview {
   stale: StaleReason[];
 }
 
-/** Header comment as the page shows it; null when the file has none. */
 export interface PageFile {
   path: string;
+  /** Header comment as the page shows it; null when the file has none. */
   header: string | null;
 }
 
-/** First line of the child's overview; null when it has none. */
 export interface PageChild {
   path: DirectoryPath;
+  /** First line of the child's overview; null when it has none. */
   overviewLine: string | null;
 }
 
@@ -81,11 +81,9 @@ export type WriteResult =
   /** Base is not the latest; nothing written. */
   | { ok: false; reason: "stale_base"; current: Overview };
 
-export type RepoMapErrorCode = "no_such_directory" | "no_overview" | "invalid_text" | "invalid_author";
-
 export class RepoMapError extends Error {
   constructor(
-    public code: RepoMapErrorCode,
+    public code: "no_such_directory" | "no_overview" | "invalid_text" | "invalid_author",
     message: string,
   ) {
     super(message);

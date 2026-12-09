@@ -104,7 +104,7 @@ if (!result.ok) console.log(result.current.text);    // stale_base: someone wrot
 
 ### Errors
 
-`RepoMapError` with `code`, checked before anything is written, in this order:
+`RepoMapError` with `code`. `writeOverview` checks author, text and directory, in this order, before anything is written:
 
 - `invalid_author`: role or id empty after trimming, or more than one line
 - `invalid_text`: text empty after trimming or over 4,000 characters; the message names the limit

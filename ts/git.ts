@@ -90,17 +90,18 @@ export async function ignoredFilesAt(repositoryDir: string, commit: string, igno
   }
 }
 
-/** The content of each of `paths` in the tree of `commit`; a path that is no file of the tree has no entry. */
+/** The content of each of `paths` in the tree of `commit`; a path that is no file of the tree has no entry. Paths with a newline are skipped: they break the line protocol of `cat-file --batch`. */
 export async function fileContentsAt(
   repositoryDir: string,
   commit: string,
   paths: readonly string[],
 ): Promise<Map<string, string>> {
   const tree = (await runGit(repositoryDir, ["rev-parse", "--verify", `${commit}^{tree}`])).trim();
-  if (paths.length === 0) return new Map();
-  const requests = paths.map((path) => `${tree}:${path}\n`).join("");
+  const requestablePaths = paths.filter((path) => !path.includes("\n"));
+  if (requestablePaths.length === 0) return new Map();
+  const requests = requestablePaths.map((path) => `${tree}:${path}\n`).join("");
   const output = await runGitBytes(repositoryDir, ["cat-file", `--batch=${BATCH_FORMAT}`], { stdin: requests });
-  return parseBlobContents(output, paths);
+  return parseBlobContents(output, requestablePaths);
 }
 
 /** The blob contents of `git cat-file --batch` output, keyed by the path each answer was requested for. */

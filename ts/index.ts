@@ -13,7 +13,6 @@ export {
   type Page,
   type PageChild,
   type PageFile,
-  type RepoMapErrorCode,
   type StaleReason,
   type StoreOptions,
   type WriteResult,
