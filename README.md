@@ -1,5 +1,7 @@
 # repo-map
 
+> Moved: repo-map now lives in [memory-store](https://github.com/patrickab/memory-store) as the plugin `memory-store/repo-map` (`ts/repo_map/`, app `apps/repo-map-explorer/`), with its history. This repo is no longer maintained.
+
 The module map of a repository (every file with its summary and state), file notes with versions and a state by content and imports, and directory pages (structured overview with versions and staleness, own files with their notes or header comments, child directories), views of the map by list and detail level, and the map rendered as linked markdown files, on the memory-store library.
 
 ## Install
